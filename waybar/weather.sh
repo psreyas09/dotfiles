@@ -1,9 +1,28 @@
 #!/bin/bash
 
-# Fetch condition text + temp without OS emojis
-WEATHER_RAW=$(curl -s --max-time 3 'wttr.in?format=%C+%t' | tr -d '\n' | xargs)
+CONFIG_FILE="$HOME/.config/waybar/weather.json"
+LOC=""
+LOCATION_NAME=""
+if [ -f "$CONFIG_FILE" ]; then
+    MODE=$(jq -r '.mode // "auto"' "$CONFIG_FILE" 2>/dev/null)
+    if [ "$MODE" = "manual" ]; then
+        LOCATION_NAME=$(jq -r '.location // ""' "$CONFIG_FILE" 2>/dev/null)
+        if [ -n "$LOCATION_NAME" ] && [ "$LOCATION_NAME" != "null" ]; then
+            LOC="${LOCATION_NAME// /+}"
+        fi
+    fi
+fi
 
-if [ -z "$WEATHER_RAW" ] || [[ "$WEATHER_RAW" == *"Unknown"* ]] || [[ "$WEATHER_RAW" == *"HTML"* ]]; then
+if [ -n "$LOC" ]; then
+    URL="wttr.in/${LOC}?format=%C+%t"
+else
+    URL="wttr.in?format=%C+%t"
+fi
+
+# Fetch condition text + temp without OS emojis
+WEATHER_RAW=$(curl -s --max-time 4 "$URL" | tr -d '\n' | xargs)
+
+if [ -z "$WEATHER_RAW" ] || [[ "$WEATHER_RAW" == *"Unknown"* ]] || [[ "$WEATHER_RAW" == *"HTML"* ]] || [[ "$WEATHER_RAW" == *"not found"* ]] || [[ "$WEATHER_RAW" == *"error"* ]]; then
     echo '{"text": "󰖐 N/A", "tooltip": "Weather info unavailable"}'
     exit 0
 fi
@@ -30,4 +49,10 @@ if [ -z "$TEMP" ]; then
     TEXT="$ICON $WEATHER_RAW"
 fi
 
-echo "{\"text\": \"$TEXT\", \"tooltip\": \"Current Weather: $WEATHER_RAW\"}"
+if [ -n "$LOCATION_NAME" ]; then
+    TOOLTIP="Weather in $LOCATION_NAME: $WEATHER_RAW"
+else
+    TOOLTIP="Current Weather: $WEATHER_RAW"
+fi
+
+jq -nc --arg text "$TEXT" --arg tooltip "$TOOLTIP" '{$text, $tooltip}'

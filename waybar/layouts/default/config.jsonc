@@ -29,6 +29,14 @@
         "all-outputs": true
     },
 
+    "niri/window": {
+        "format": "{title}",
+        "rewrite": {
+            "^(.{25}).+$": "$1…"
+        },
+        "separate-outputs": false
+    },
+
     "custom/notification": {
         "tooltip": false,
         "format": "{icon}",
@@ -65,7 +73,8 @@
         "return-type": "json",
         "interval": 1800,
         "exec": "bash ~/.config/waybar/weather.sh",
-        "on-click": "bash ~/.config/waybar/weather.sh"
+        "on-click": "bash ~/.config/waybar/weather.sh",
+        "signal": 9
     },
 
     "cpu": { 

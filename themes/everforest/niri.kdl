@@ -1,13 +1,13 @@
 // Wallust Auto-Generated Niri Border Colors
 layout {
     focus-ring {
-        active-color "#726982"
-        inactive-color "#9E8368"
+        active-color "#C0493D"
+        inactive-color "#9E9D8B"
         width 2
     }
     border {
-        active-color "#A54249"
-        inactive-color "#434343"
+        active-color "#468268"
+        inactive-color "#090000"
         width 2
     }
 }

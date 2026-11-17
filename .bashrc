@@ -98,3 +98,5 @@ export PATH="/home/sreyas/.local/bin:$PATH"
 # Qwen Code PATH block begin
 export PATH='/home/sreyas/.local/bin':$PATH
 # Qwen Code PATH block end
+alias python3='/usr/bin/python3'
+alias python='/usr/bin/python3'

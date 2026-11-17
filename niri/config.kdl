@@ -163,6 +163,15 @@ window-rule {
     opacity 0.95
 }
 
+window-rule {
+    match app-id="com-music-bitchord-desktop-MainKt"
+    match app-id="BitChord"
+    match title=r#"^BitChord"#
+    open-floating true
+    default-column-width { fixed 1210; }
+    default-window-height { fixed 750; }
+}
+
 // --- Terminal (Kitty / Alacritty / Foot / Wezterm) ---
 window-rule {
     match app-id=r#"kitty|alacritty|foot|wezterm|gnome-terminal"#
@@ -330,16 +339,22 @@ binds {
     Mod+Space { spawn "fuzzel"; }
     Mod+A { spawn "/usr/bin/python3" "/home/sreyas/.config/niri/app-grid.py"; }
     Mod+B { spawn "firefox"; }
-    Mod+N { spawn "nautilus"; }
+    Mod+N { spawn "nautilus" "--new-window"; }
     Mod+Comma { spawn "/usr/bin/python3" "/home/sreyas/.config/niri/niri-settings.py"; }
     Mod+Q { close-window; }
 
     // --- Window Controls ---
     Mod+F { maximize-column; }
     Mod+R { switch-preset-column-width; }
+    Mod+Minus       { set-column-width "-50"; }
+    Mod+Equal       { set-column-width "+50"; }
+    Mod+Shift+Minus { set-window-height "-50"; }
+    Mod+Shift+Equal { set-window-height "+50"; }
+    Mod+Ctrl+Minus  { set-window-width "-50"; }
+    Mod+Ctrl+Equal  { set-window-width "+50"; }
     Mod+V       { toggle-window-floating; }
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
-    Mod+T       { toggle-column-tabbed-display; }
+    Mod+Shift+T { toggle-column-tabbed-display; }
     Mod+BracketLeft  { consume-or-expel-window-left; }
     Mod+BracketRight { consume-or-expel-window-right; }
     // --- Screenshot & Screen Recording ---
@@ -366,7 +381,7 @@ binds {
 
     // --- Power Menu (Caelestia Style) ---
     Mod+Escape { spawn "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/power-menu.py"; }
-    Mod+Shift+T { spawn "bash" "/home/sreyas/.config/niri/theme-switcher.sh"; }
+    Mod+Alt+T { spawn "bash" "/home/sreyas/.config/niri/theme-switcher.sh"; }
     Mod+Shift+N { spawn "swaync-client" "-t" "-sw"; }
 
 
@@ -397,6 +412,8 @@ binds {
     Mod+Right { focus-column-right; }
     Mod+Up    { focus-workspace-up; }
     Mod+Down  { focus-workspace-down; }
+    Mod+Ctrl+Up   { focus-window-up-or-bottom; }
+    Mod+Ctrl+Down { focus-window-down-or-top; }
 
     // Move (Move the window)
     Mod+Shift+Left  { move-column-left; }
@@ -435,6 +452,8 @@ binds {
     XF86KbdBrightnessUp  allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh kbd-up"; }
     XF86KbdBrightnessDown allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh kbd-down"; }
     XF86KbdLightOnOff    allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh kbd-toggle"; }
+    XF86RFKill           allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh airplane-status"; }
+    XF86WLAN             allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh airplane-status"; }
 
     // --- Screen Mirroring & Projector Mode ---
     Mod+P                allow-when-locked=false { spawn "bash" "/home/sreyas/.config/niri/mirror.sh" "toggle"; }

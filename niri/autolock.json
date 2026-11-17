@@ -1,6 +1,6 @@
 {
   "enabled": false,
   "timeout": 300,
-  "lockscreen_action": "screen-off",
+  "lockscreen_action": "sleep",
   "lockscreen_timeout": 60
 }

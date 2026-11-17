@@ -2,17 +2,17 @@
 
 # Fetch human-readable sink descriptions and internal names
 SINKS_FILE="/tmp/waybar_audio_sinks.tmp"
-pactl list sinks | awk '/Name:/ {name=$2} /Description:/ {sub(/Description: /, ""); print $0 " | " name}' > "$SINKS_FILE"
+pactl list sinks | awk '/Name:/ {name=$2} /Description:/ {sub(/^[ \t]*Description: /, ""); print $0 " | " name}' > "$SINKS_FILE"
 
 if [ ! -s "$SINKS_FILE" ]; then
     notify-send "Audio Switcher" "No audio output sinks found!" -u low
     exit 1
 fi
 
-CHOSEN=$(cut -d'|' -f1 "$SINKS_FILE" | fuzzel --dmenu -p "Select Audio Output: ")
+CHOSEN=$(cut -d'|' -f1 "$SINKS_FILE" | sed 's/^[ \t]*//;s/[ \t]*$//' | fuzzel --dmenu -p "Select Audio Output: ")
 
 if [ -n "$CHOSEN" ]; then
-    SINK_NAME=$(grep "^$CHOSEN" "$SINKS_FILE" | cut -d'|' -f2 | xargs)
+    SINK_NAME=$(grep -F "$CHOSEN |" "$SINKS_FILE" | head -n 1 | cut -d'|' -f2 | xargs)
     if [ -n "$SINK_NAME" ]; then
         pactl set-default-sink "$SINK_NAME"
         

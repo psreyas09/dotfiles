@@ -1160,7 +1160,7 @@ class MediaPopup(Gtk.Window):
     def on_focus_window_clicked(self, widget):
         self.focus_player_window(self.player)
 
-    def find_niri_window_id(self, pname, pinst, art=""):
+    def find_niri_window_id(self, pname, pinst, art="", pname_raw="", pinst_raw=""):
         try:
             out = subprocess.check_output(["niri", "msg", "--json", "windows"], text=True)
             windows = json.loads(out)
@@ -1170,19 +1170,42 @@ class MediaPopup(Gtk.Window):
         if not windows:
             return None
 
-        # 1. Try matching CGroup or UserUnit from busctl for flatpaks/services
-        bus_name = f"org.mpris.MediaPlayer2.{pinst or pname}"
-        try:
-            b_out = subprocess.check_output(["busctl", "--user", "status", bus_name], text=True, stderr=subprocess.DEVNULL)
-            for line in b_out.splitlines():
-                if line.startswith("UserUnit=") or line.startswith("CGroup="):
-                    val = line.split("=", 1)[1].lower()
+        # 1. Try matching PID or CGroup / UserUnit from busctl
+        bus_candidates = []
+        for n in [pinst_raw, pname_raw, pinst, pname]:
+            if n:
+                bname = f"org.mpris.MediaPlayer2.{n}"
+                if bname not in bus_candidates:
+                    bus_candidates.append(bname)
+
+        for bus_name in bus_candidates:
+            try:
+                b_out = subprocess.check_output(["busctl", "--user", "status", bus_name], text=True, stderr=subprocess.DEVNULL)
+                # First check: Direct PID match!
+                bus_pid = None
+                for line in b_out.splitlines():
+                    if line.startswith("PID="):
+                        try:
+                            bus_pid = int(line.split("=", 1)[1])
+                        except ValueError:
+                            pass
+                        break
+
+                if bus_pid:
                     for w in windows:
-                        app = (w.get("app_id") or "").lower()
-                        if app and app in val:
+                        if w.get("pid") == bus_pid:
                             return w["id"]
-        except Exception:
-            pass
+
+                # Second check: UserUnit or CGroup match
+                for line in b_out.splitlines():
+                    if line.startswith("UserUnit=") or line.startswith("CGroup="):
+                        val = line.split("=", 1)[1].lower()
+                        for w in windows:
+                            app = (w.get("app_id") or "").lower()
+                            if app and app in val:
+                                return w["id"]
+            except Exception:
+                pass
 
         # 2. Heuristic keyword matching
         pname_l = (pname or "").lower()
@@ -1196,6 +1219,8 @@ class MediaPopup(Gtk.Window):
             keywords = ["tauon"]
         elif "spotify" in pname_l:
             keywords = ["spotify"]
+        elif "youtube" in pname_l or "youtubemusic" in pname_l or "ytmusic" in pname_l:
+            keywords = ["youtube-music", "youtube music", "youtube", "th-ch"]
         elif "firefox" in pname_l:
             keywords = ["firefox"]
         elif "chromium" in pname_l or "chrome" in pname_l:
@@ -1208,6 +1233,9 @@ class MediaPopup(Gtk.Window):
             keywords = ["mpv"]
         else:
             keywords = [pname_l]
+            if "music" in pname_l:
+                keywords.append(pname_l.replace("music", "-music"))
+                keywords.append(pname_l.replace("music", " music"))
 
         for kw in keywords:
             for w in windows:
@@ -1223,24 +1251,30 @@ class MediaPopup(Gtk.Window):
         if not target:
             return
 
-        pname = (getattr(target.props, "player_name", "") or "").lower()
-        pinst = (getattr(target.props, "player_instance", "") or "").lower()
+        pname_raw = getattr(target.props, "player_name", "") or ""
+        pinst_raw = getattr(target.props, "player_instance", "") or ""
+        pname = pname_raw.lower()
+        pinst = pinst_raw.lower()
         art = (target.print_metadata_prop("mpris:artUrl") or "").lower()
 
         # Try to find window ID in Niri
-        win_id = self.find_niri_window_id(pname, pinst, art)
+        win_id = self.find_niri_window_id(pname, pinst, art, pname_raw, pinst_raw)
         if win_id is not None:
             try:
                 subprocess.run(["niri", "msg", "action", "focus-window", "--id", str(win_id)], check=True)
             except Exception:
                 pass
 
-        # Also send MPRIS Raise via DBus as complementary call
-        bus_name = f"org.mpris.MediaPlayer2.{pinst or pname}"
-        try:
-            subprocess.run(["busctl", "--user", "call", bus_name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise"], stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
+        # Also send MPRIS Raise via DBus as complementary call (try raw first, then lowercase)
+        for n in [pinst_raw, pname_raw, pinst, pname]:
+            if n:
+                bus_name = f"org.mpris.MediaPlayer2.{n}"
+                try:
+                    res = subprocess.run(["busctl", "--user", "call", bus_name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2", "Raise"], stderr=subprocess.DEVNULL)
+                    if res.returncode == 0:
+                        break
+                except Exception:
+                    pass
 
         # Close the popup animated
         self.close_animated()

@@ -13,40 +13,25 @@
     ]
   },
   {
-    "name": "Nautilus",
+    "name": "Google Chrome",
     "icon": [
-      "org.gnome.Nautilus",
-      "system-file-manager"
+      "google-chrome",
+      "com.google.Chrome"
     ],
-    "cmd": "nautilus",
+    "cmd": "/usr/bin/google-chrome-stable",
     "app_ids": [
-      "org.gnome.nautilus",
-      "nautilus"
+      "google-chrome",
+      "com.google.Chrome"
     ]
   },
   {
     "name": "Rambox",
     "icon": [
-      "rambox",
-      "com.rambox.Rambox"
+      "rambox"
     ],
-    "cmd": "rambox",
+    "cmd": "/opt/Rambox/rambox --no-sandbox",
     "app_ids": [
       "rambox"
-    ]
-  },
-  {
-    "name": "Visual Studio Code",
-    "icon": [
-      "vscode",
-      "/usr/share/pixmaps/vscode.png",
-      "com.visualstudio.code",
-      "code"
-    ],
-    "cmd": "code",
-    "app_ids": [
-      "code",
-      "com.visualstudio.code"
     ]
   },
   {
@@ -69,6 +54,18 @@
     "cmd": "/usr/bin/discord --url --",
     "app_ids": [
       "discord"
+    ]
+  },
+  {
+    "name": "Nautilus",
+    "icon": [
+      "org.gnome.Nautilus",
+      "system-file-manager"
+    ],
+    "cmd": "nautilus",
+    "app_ids": [
+      "org.gnome.nautilus",
+      "nautilus"
     ]
   },
   {
@@ -100,6 +97,19 @@
     "cmd": "\"/opt/YouTube Music/youtube-music\"",
     "app_ids": [
       "com.github.th-ch.youtube-music"
+    ]
+  },
+  {
+    "name": "BitChord",
+    "icon": [
+      "/opt/bitchord/lib/BitChord.png",
+      "bitchord-BitChord",
+      "com-music-bitchord-desktop-MainKt"
+    ],
+    "cmd": "/opt/bitchord/bin/BitChord",
+    "app_ids": [
+      "com-music-bitchord-desktop-MainKt",
+      "bitchord-BitChord"
     ]
   },
   {

@@ -79,7 +79,7 @@ def set_wifi_radio(enabled):
     action = "on" if enabled else "off"
     run_nmcli(["radio", "wifi", action], timeout=5)
 
-def get_active_connection(iface):
+def get_active_connection(iface, networks=None):
     if not iface:
         return None
     code, out, _ = run_nmcli(["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev", "status"], timeout=3)
@@ -103,19 +103,26 @@ def get_active_connection(iface):
                 break
 
     # Get active SSID & signal
-    code, out, _ = run_nmcli(["-t", "-e", "yes", "-f", "IN-USE,SSID,SIGNAL", "dev", "wifi", "list"], timeout=4)
     active_ssid = active_conn
     signal_pct = 0
-    for line in out.splitlines():
-        if line.startswith("*"):
-            parts = line.split(":")
-            if len(parts) >= 3:
-                active_ssid = parts[1] or active_conn
-                try:
-                    signal_pct = int(parts[2])
-                except ValueError:
-                    signal_pct = 0
-            break
+    if networks:
+        for net in networks:
+            if net.get("in_use"):
+                active_ssid = net.get("ssid") or active_conn
+                signal_pct = net.get("signal", 0)
+                break
+    else:
+        code, out, _ = run_nmcli(["-t", "-e", "yes", "-f", "IN-USE,SSID,SIGNAL", "dev", "wifi", "list", "--rescan", "no"], timeout=4)
+        for line in out.splitlines():
+            if line.startswith("*"):
+                parts = line.split(":")
+                if len(parts) >= 3:
+                    active_ssid = parts[1] or active_conn
+                    try:
+                        signal_pct = int(parts[2])
+                    except ValueError:
+                        signal_pct = 0
+                break
 
     return {
         "connection": active_conn,
@@ -134,8 +141,9 @@ def get_saved_connections():
             saved.add(parts[0])
     return saved
 
-def get_wifi_networks():
-    code, out, _ = run_nmcli(["-t", "-e", "yes", "-f", "IN-USE,SSID,SIGNAL,SECURITY,BSSID", "dev", "wifi", "list"], timeout=5)
+def get_wifi_networks(rescan=False):
+    rescan_arg = "yes" if rescan else "no"
+    code, out, _ = run_nmcli(["-t", "-e", "yes", "-f", "IN-USE,SSID,SIGNAL,SECURITY,BSSID", "dev", "wifi", "list", "--rescan", rescan_arg], timeout=8)
     networks = []
     seen = {}
     for line in out.splitlines():
@@ -239,6 +247,7 @@ class WifiPopup(Gtk.Window):
         self.anim_start = None
         self.close_start = None
         self.is_closing = False
+        self.updating_switch = False
         self.add_tick_callback(self.on_animate_in)
 
         # State tracking
@@ -487,6 +496,8 @@ class WifiPopup(Gtk.Window):
         self.trigger_refresh(scan=True)
 
     def on_switch_toggled(self, switch, state):
+        if self.updating_switch:
+            return False
         def worker():
             set_wifi_radio(state)
             time.sleep(0.5)
@@ -513,15 +524,11 @@ class WifiPopup(Gtk.Window):
             return
         self.is_scanning = True
         def worker():
-            if scan:
-                run_nmcli(["dev", "wifi", "rescan"])
-                time.sleep(1.0)
-            
             radio_on = get_wifi_radio()
             iface = get_wifi_interface()
-            active_info = get_active_connection(iface) if radio_on else None
             saved_conns = get_saved_connections() if radio_on else set()
-            networks = get_wifi_networks() if radio_on else []
+            networks = get_wifi_networks(rescan=scan) if radio_on else []
+            active_info = get_active_connection(iface, networks=networks) if radio_on else None
 
             # Save to fast cache
             save_cache(radio_on, iface, active_info, saved_conns, networks)
@@ -537,9 +544,13 @@ class WifiPopup(Gtk.Window):
         self.iface_label.set_text(f"󰖩 {iface or 'None'}")
 
         # Update switch without triggering state-set signal
-        self.wifi_switch.handler_block_by_func(self.on_switch_toggled)
-        self.wifi_switch.set_active(radio_on)
-        self.wifi_switch.handler_unblock_by_func(self.on_switch_toggled)
+        self.updating_switch = True
+        try:
+            self.wifi_switch.handler_block_by_func(self.on_switch_toggled)
+            self.wifi_switch.set_active(radio_on)
+            self.wifi_switch.handler_unblock_by_func(self.on_switch_toggled)
+        finally:
+            self.updating_switch = False
 
         self.toggle_icon.set_text("󰖩" if radio_on else "󰖪")
         self.toggle_sub.set_text("Enabled" if radio_on else "Disabled")

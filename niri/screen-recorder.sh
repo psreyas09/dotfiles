@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 # Paths & Settings
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 SAVE_DIR="$HOME/Videos/Recordings"
 PID_FILE="/tmp/wl-screenrec.pid"
 INFO_FILE="/tmp/wl-screenrec.info"

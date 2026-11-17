@@ -1,6 +1,7 @@
 #!/bin/bash
 
 # Define paths
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 LIVE_DIR="$HOME/wall/live"
 STATIC_DIR="$HOME/wall"
 CACHE_DIR="$HOME/.cache"

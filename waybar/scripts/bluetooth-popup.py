@@ -210,6 +210,7 @@ class BluetoothPopup(Gtk.Window):
         self.anim_start = None
         self.close_start = None
         self.is_closing = False
+        self.updating_switch = False
         self.add_tick_callback(self.on_animate_in)
 
         # State tracking
@@ -463,6 +464,8 @@ class BluetoothPopup(Gtk.Window):
         threading.Thread(target=worker, daemon=True).start()
 
     def on_switch_toggled(self, switch, state):
+        if self.updating_switch:
+            return False
         def worker():
             set_bt_power(state)
             time.sleep(0.5)
@@ -503,9 +506,13 @@ class BluetoothPopup(Gtk.Window):
         self.adapter_label.set_text(f" {adapter_name}")
 
         # Update switch without triggering state-set
-        self.bt_switch.handler_block_by_func(self.on_switch_toggled)
-        self.bt_switch.set_active(power_on)
-        self.bt_switch.handler_unblock_by_func(self.on_switch_toggled)
+        self.updating_switch = True
+        try:
+            self.bt_switch.handler_block_by_func(self.on_switch_toggled)
+            self.bt_switch.set_active(power_on)
+            self.bt_switch.handler_unblock_by_func(self.on_switch_toggled)
+        finally:
+            self.updating_switch = False
 
         self.toggle_icon.set_text("󰂯" if power_on else "󰂲")
         self.toggle_sub.set_text("Enabled" if power_on else "Disabled")

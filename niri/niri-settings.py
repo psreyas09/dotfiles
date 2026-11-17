@@ -7,6 +7,8 @@ import re
 import shutil
 import subprocess
 import threading
+import urllib.request
+import urllib.parse
 
 import math
 import cairo
@@ -29,6 +31,59 @@ DOTFILE_KDL_PATH = "/home/sreyas/dotfile/niri/config.kdl"
 CURRENT_WALL_CACHE = "/home/sreyas/.cache/current_wallpaper"
 NIGHT_LIGHT_SCRIPT = "/home/sreyas/.config/niri/night-light.sh"
 NIGHT_LIGHT_CONFIG = "/home/sreyas/.config/niri/night-light.json"
+WEATHER_CONFIG_PATH = "/home/sreyas/.config/waybar/weather.json"
+
+def get_weather_config():
+    cfg = {"mode": "auto", "location": ""}
+    if os.path.exists(WEATHER_CONFIG_PATH):
+        try:
+            with open(WEATHER_CONFIG_PATH, "r") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    cfg["mode"] = data.get("mode", "auto")
+                    cfg["location"] = data.get("location", "")
+        except Exception:
+            pass
+    return cfg
+
+def save_weather_config(mode, location):
+    cfg = {"mode": mode, "location": location.strip()}
+    os.makedirs(os.path.dirname(WEATHER_CONFIG_PATH), exist_ok=True)
+    try:
+        with open(WEATHER_CONFIG_PATH, "w") as f:
+            json.dump(cfg, f, indent=2)
+    except Exception as e:
+        print(f"Error saving weather config: {e}", file=sys.stderr)
+        return False
+
+    # Signal Waybar to refresh custom/weather instantly
+    try:
+        subprocess.run(["pkill", "-SIGRTMIN+9", "waybar"], stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    return True
+
+def query_weather_location(loc_name=""):
+    """Queries wttr.in to test whether a given location or auto IP location is available."""
+    try:
+        clean_loc = loc_name.strip() if loc_name else ""
+        if clean_loc:
+            q = urllib.parse.quote(clean_loc)
+            url = f"https://wttr.in/{q}?format=%l:+%C+%t"
+        else:
+            url = "https://wttr.in?format=%l:+%C+%t"
+        req = urllib.request.Request(url, headers={"User-Agent": "curl/7.88.1"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = resp.read().decode("utf-8").strip()
+            if not data or "Unknown" in data or "not found" in data.lower() or "error" in data.lower() or "<html" in data.lower():
+                return False, "Location not found or service unavailable."
+            return True, data
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 500):
+            return False, "Location not found. Please verify the city name."
+        return False, f"Server error (HTTP {e.code})"
+    except Exception as e:
+        return False, f"Network error: {e}"
 
 def get_night_light_state():
     state = {"running": False, "enabled": False, "temperature": 4000, "brightness": 1.0}
@@ -2938,6 +2993,130 @@ class NiriSettingsApp(Gtk.Window):
                 btn
             ))
 
+        # Waybar Weather Widget Location Card
+        vbox.pack_start(Gtk.Label(label="WAYBAR WEATHER WIDGET LOCATION", xalign=0, name="section-caption"), False, False, 0)
+        weather_card = SettingsCard()
+        vbox.pack_start(weather_card, False, False, 0)
+
+        cur_weather_cfg = get_weather_config()
+        is_auto_mode = (cur_weather_cfg.get("mode", "auto") == "auto")
+        cur_location = cur_weather_cfg.get("location", "")
+
+        # 1. Automatic vs Manual Switch
+        auto_loc_sw = Gtk.Switch()
+        auto_loc_sw.set_active(is_auto_mode)
+        weather_card.add_row(create_setting_row(
+            "find-location-symbolic",
+            "Automatic Location (GeoIP)",
+            "Detect your city location automatically using public IP address",
+            auto_loc_sw
+        ))
+
+        # 2. Manual Location Entry
+        loc_entry = Gtk.Entry()
+        loc_entry.set_placeholder_text("e.g. London, Tokyo, Kochi, New York")
+        loc_entry.set_text(cur_location)
+        loc_entry.set_width_chars(24)
+        loc_entry.set_sensitive(not is_auto_mode)
+
+        weather_card.add_row(create_setting_row(
+            "mark-location-symbolic",
+            "Manual Location Name",
+            "Specify custom city, airport code, or coordinates (e.g. 40.71,-74.00)",
+            loc_entry
+        ))
+
+        # 3. Validation & Actions Row
+        status_lbl = Gtk.Label()
+        status_lbl.set_use_markup(True)
+        status_lbl.set_xalign(0)
+        status_lbl.set_line_wrap(True)
+        status_lbl.set_markup("Select mode, verify availability with <b>Check</b>, or click <b>Save &amp; Apply</b>.")
+
+        check_btn = Gtk.Button(label="Check Availability")
+        apply_btn = Gtk.Button(label="Save & Apply")
+        apply_btn.get_style_context().add_class("suggested-action")
+
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_box.pack_start(check_btn, False, False, 0)
+        btn_box.pack_start(apply_btn, False, False, 0)
+
+        weather_card.add_row(create_setting_row(
+            "weather-clear-symbolic",
+            "Verify & Apply",
+            "Check live forecast availability or apply new settings to Waybar",
+            btn_box
+        ))
+
+        # 4. Status feedback row
+        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        status_row.set_name("settings-row")
+        status_row.set_margin_start(52)
+        status_row.pack_start(status_lbl, True, True, 0)
+        weather_card.add_row(status_row)
+
+        def on_auto_loc_switched(switch, state):
+            loc_entry.set_sensitive(not state)
+            if state:
+                status_lbl.set_markup("Automatic location mode active. Click <b>Check Availability</b> to test GeoIP detection or <b>Save &amp; Apply</b>.")
+            else:
+                status_lbl.set_markup("Manual location mode active. Enter your city name above and click <b>Check Availability</b>.")
+            return False
+
+        auto_loc_sw.connect("state-set", on_auto_loc_switched)
+
+        def on_check_clicked(_):
+            is_auto = auto_loc_sw.get_active()
+            target_loc = "" if is_auto else loc_entry.get_text().strip()
+
+            if not is_auto and not target_loc:
+                status_lbl.set_markup("<span foreground='#f39c12'>⚠️ Please enter a city or location name first.</span>")
+                return
+
+            check_btn.set_sensitive(False)
+            check_btn.set_label("Checking...")
+            status_lbl.set_markup("<i>Querying wttr.in weather service...</i>")
+
+            def worker():
+                ok, res_text = query_weather_location(target_loc)
+                def finish_ui():
+                    check_btn.set_sensitive(True)
+                    check_btn.set_label("Check Availability")
+                    if ok:
+                        prefix = "✓ Auto-detected:" if is_auto else "✓ Location available:"
+                        status_lbl.set_markup(f"<span foreground='#2ecc71'>{prefix}</span> <b>{GLib.markup_escape_text(res_text)}</b>")
+                    else:
+                        status_lbl.set_markup(f"<span foreground='#e74c3c'>✗ {GLib.markup_escape_text(res_text)}</span>")
+                    return False
+                GLib.idle_add(finish_ui)
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        check_btn.connect("clicked", on_check_clicked)
+
+        def on_apply_clicked(_):
+            is_auto = auto_loc_sw.get_active()
+            mode = "auto" if is_auto else "manual"
+            target_loc = loc_entry.get_text().strip()
+
+            if not is_auto and not target_loc:
+                status_lbl.set_markup("<span foreground='#f39c12'>⚠️ Please enter a city name before saving manual mode.</span>")
+                return
+
+            ok = save_weather_config(mode, target_loc)
+            if ok:
+                apply_btn.set_label("Saved!")
+                if is_auto:
+                    status_lbl.set_markup("<span foreground='#2ecc71'>✓ Settings saved!</span> Waybar updated to Automatic (GeoIP) location.")
+                else:
+                    status_lbl.set_markup(f"<span foreground='#2ecc71'>✓ Settings saved!</span> Waybar updated to: <b>{GLib.markup_escape_text(target_loc)}</b>")
+                GLib.timeout_add(2500, lambda: (apply_btn.set_label("Save & Apply"), False)[1])
+            else:
+                status_lbl.set_markup("<span foreground='#e74c3c'>✗ Failed to write weather configuration.</span>")
+
+        apply_btn.connect("clicked", on_apply_clicked)
+        loc_entry.connect("activate", on_apply_clicked)
+
         # Top Bar & Daemons Card
         vbox.pack_start(Gtk.Label(label="DESKTOP SHELL SERVICES", xalign=0, name="section-caption"), False, False, 0)
         bar_card = SettingsCard()
@@ -4343,6 +4522,21 @@ class NiriSettingsApp(Gtk.Window):
             border-radius: 50%;
             min-width: 16px;
             min-height: 16px;
+        }}
+
+        entry {{
+            background-color: alpha(@bg-color, 0.75);
+            border: 1px solid alpha(@border-color, 0.40);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 13px;
+            color: @fg-color;
+            transition: all 0.15s ease;
+        }}
+
+        entry:focus {{
+            border-color: @accent-color;
+            background-color: alpha(@bg-color, 0.95);
         }}
 
         button {{

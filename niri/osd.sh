@@ -89,6 +89,54 @@ show_kbd_backlight() {
                 "Keyboard Backlight" "${kbd_val}%"
 }
 
+show_airplane() {
+    local state="$1"
+    if [ -z "$state" ]; then
+        sleep 0.05
+        local wifi_status
+        wifi_status=$(nmcli -t -f WIFI g 2>/dev/null || echo "enabled")
+        if [ "$wifi_status" = "disabled" ]; then
+            state="on"
+            bluetoothctl power off > /dev/null 2>&1
+        else
+            state="off"
+            bluetoothctl power on > /dev/null 2>&1
+        fi
+    fi
+
+    if [ "$state" = "on" ]; then
+        notify-send -h string:x-canonical-private-synchronous:osd \
+                    -h boolean:SWAYNC_BYPASS_DND:true \
+                    -u low \
+                    -t 1200 \
+                    -a "osd" \
+                    -i "airplane-mode-symbolic" \
+                    "Airplane Mode" "On"
+    else
+        notify-send -h string:x-canonical-private-synchronous:osd \
+                    -h boolean:SWAYNC_BYPASS_DND:true \
+                    -u low \
+                    -t 1200 \
+                    -a "osd" \
+                    -i "airplane-mode-disabled-symbolic" \
+                    "Airplane Mode" "Off"
+    fi
+}
+
+toggle_airplane() {
+    local wifi_status
+    wifi_status=$(nmcli -t -f WIFI g 2>/dev/null || echo "enabled")
+    if [ "$wifi_status" = "enabled" ]; then
+        nmcli radio all off > /dev/null 2>&1
+        bluetoothctl power off > /dev/null 2>&1
+        show_airplane "on"
+    else
+        nmcli radio all on > /dev/null 2>&1
+        bluetoothctl power on > /dev/null 2>&1
+        show_airplane "off"
+    fi
+}
+
 case "$1" in
     volume-up)
         wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ > /dev/null 2>&1
@@ -131,8 +179,24 @@ case "$1" in
         fi
         show_kbd_backlight
         ;;
+    airplane-toggle)
+        toggle_airplane
+        ;;
+    airplane-on)
+        nmcli radio all off > /dev/null 2>&1
+        bluetoothctl power off > /dev/null 2>&1
+        show_airplane "on"
+        ;;
+    airplane-off)
+        nmcli radio all on > /dev/null 2>&1
+        bluetoothctl power on > /dev/null 2>&1
+        show_airplane "off"
+        ;;
+    airplane-status)
+        show_airplane
+        ;;
     *)
-        echo "Usage: $0 {volume-up|volume-down|volume-mute|mic-mute|brightness-up|brightness-down|kbd-up|kbd-down|kbd-toggle}"
+        echo "Usage: $0 {volume-up|volume-down|volume-mute|mic-mute|brightness-up|brightness-down|kbd-up|kbd-down|kbd-toggle|airplane-toggle|airplane-on|airplane-off|airplane-status}"
         exit 1
         ;;
 esac

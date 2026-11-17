@@ -1,7 +1,13 @@
+// Wallust Auto-Generated Niri Border Colors
 layout {
     focus-ring {
-        active-color "#cba6f7"  // Catppuccin Mauve
-        inactive-color "#313244" // Catppuccin Surface0
+        active-color "#996659"
+        inactive-color "#9D9286"
+        width 2
+    }
+    border {
+        active-color "#746651"
+        inactive-color "#3A3A3A"
         width 2
     }
 }

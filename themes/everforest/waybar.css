@@ -1,11 +1,12 @@
-@define-color bg-color #2d353b;
-@define-color fg-color #d3c6aa;
-@define-color comment-color #868d80;
-@define-color accent-red #e67e80;
-@define-color accent-green #a7c080;
-@define-color accent-yellow #dbbc7f;
-@define-color accent-blue #7fbbb3;
-@define-color accent-purple #d699b6;
-@define-color accent-cyan #83c092;
-@define-color accent-orange #e69875;
-@define-color border-color rgba(127, 187, 179, 0.25);
+/* Wallust Auto-Generated Waybar Colors */
+@define-color bg-color #100C0E;
+@define-color fg-color #B5FEFF;
+@define-color comment-color #62ACAD;
+@define-color accent-red #4B3141;
+@define-color accent-green #325467;
+@define-color accent-yellow #357968;
+@define-color accent-blue #288497;
+@define-color accent-purple #7481A4;
+@define-color accent-cyan #1ABDBF;
+@define-color accent-orange #308972;
+@define-color border-color #288497;
