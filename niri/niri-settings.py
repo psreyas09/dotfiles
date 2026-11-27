@@ -440,7 +440,8 @@ def get_niri_blur_state():
         "passes": 3,
         "offset": 3.0,
         "noise": 0.02,
-        "saturation": 1.4
+        "saturation": 1.4,
+        "scope": "all"
     }
     try:
         with open(CONFIG_KDL_PATH, "r") as f:
@@ -462,11 +463,44 @@ def get_niri_blur_state():
                 if s: state["saturation"] = float(s.group(1))
         else:
             state["enabled"] = False
+
+        sm = re.search(r'// --- BLUR-SCOPE-START ---(.*?)// --- BLUR-SCOPE-END ---', content, re.DOTALL)
+        if sm:
+            scope_body = sm.group(1)
+            if "blur true" not in scope_body:
+                state["scope"] = "overlays"
+            elif "is-floating=true" in scope_body:
+                state["scope"] = "terminals_floating"
+            else:
+                state["scope"] = "all"
     except Exception:
         pass
     return state
 
-def update_niri_blur(enabled=None, passes=None, offset=None, noise=None, saturation=None):
+def _render_blur_scope_block(scope):
+    if scope == "terminals_floating":
+        return """// --- BLUR-SCOPE-START ---
+window-rule {
+    match app-id=r#"kitty|alacritty|foot|wezterm|gnome-terminal"#
+    match is-floating=true
+    background-effect {
+        blur true
+    }
+}
+// --- BLUR-SCOPE-END ---"""
+    if scope == "overlays":
+        return """// --- BLUR-SCOPE-START ---
+// Window blur disabled; layer overlays (Fuzzel, App Grid, Dashboard, Dock) remain blurred.
+// --- BLUR-SCOPE-END ---"""
+    return """// --- BLUR-SCOPE-START ---
+window-rule {
+    background-effect {
+        blur true
+    }
+}
+// --- BLUR-SCOPE-END ---"""
+
+def update_niri_blur(enabled=None, passes=None, offset=None, noise=None, saturation=None, scope=None):
     try:
         with open(CONFIG_KDL_PATH, "r") as f:
             content = f.read()
@@ -492,6 +526,16 @@ def update_niri_blur(enabled=None, passes=None, offset=None, noise=None, saturat
             content = re.sub(r'blur\s*\{[^}]*\}', new_block, content)
         else:
             content = content + "\n\n" + new_block + "\n"
+
+        if scope is not None:
+            scope_block = _render_blur_scope_block(scope)
+            if re.search(r'// --- BLUR-SCOPE-START ---.*?// --- BLUR-SCOPE-END ---', content, re.DOTALL):
+                content = re.sub(
+                    r'// --- BLUR-SCOPE-START ---.*?// --- BLUR-SCOPE-END ---',
+                    lambda _: scope_block,
+                    content,
+                    flags=re.DOTALL
+                )
 
         with open(CONFIG_KDL_PATH, "w") as f:
             f.write(content)
@@ -534,6 +578,196 @@ def get_niri_input_state():
     except Exception:
         pass
     return state
+
+
+CURSOR_USER_DIR = os.path.expanduser("~/.local/share/icons")
+
+def get_installed_cursor_themes():
+    """Return sorted list of installed Xcursor themes with 'cursors/' directories."""
+    search_roots = [
+        (os.path.expanduser("~/.local/share/icons"), True),
+        (os.path.expanduser("~/.icons"), True),
+        ("/usr/share/icons", False),
+    ]
+    themes = {}
+    for root, is_custom in search_roots:
+        if not os.path.isdir(root):
+            continue
+        try:
+            entries = sorted(os.listdir(root))
+        except Exception:
+            continue
+        for entry in entries:
+            if entry in ("default", "hicolor", "locolor"):
+                continue
+            theme_dir = os.path.join(root, entry)
+            cursors_dir = os.path.join(theme_dir, "cursors")
+            if not os.path.isdir(cursors_dir):
+                continue
+            try:
+                if not any(os.path.isfile(os.path.join(cursors_dir, f)) or os.path.islink(os.path.join(cursors_dir, f))
+                           for f in os.listdir(cursors_dir)):
+                    continue
+            except Exception:
+                continue
+            if entry in themes:
+                continue
+            display_name = entry
+            index_file = os.path.join(theme_dir, "index.theme")
+            if os.path.isfile(index_file):
+                try:
+                    with open(index_file, "r", errors="ignore") as f:
+                        for line in f:
+                            if line.strip().startswith("Name="):
+                                val = line.split("=", 1)[1].strip()
+                                if val:
+                                    display_name = val
+                                break
+                except Exception:
+                    pass
+            themes[entry] = {
+                "id": entry,
+                "name": display_name,
+                "path": theme_dir,
+                "custom": is_custom,
+            }
+    return sorted(themes.values(), key=lambda t: t["name"].lower())
+
+
+def get_niri_cursor_state():
+    """Read active cursor theme and size from config.kdl, falling back to gsettings."""
+    theme = run_cmd("gsettings get org.gnome.desktop.interface cursor-theme").strip("'\"") or "Adwaita"
+    size_str = run_cmd("gsettings get org.gnome.desktop.interface cursor-size").strip()
+    size = int(size_str) if size_str.isdigit() else 24
+    try:
+        with open(CONFIG_KDL_PATH, "r") as f:
+            content = f.read()
+        m = re.search(r'cursor\s*\{([^}]*)\}', content)
+        if m:
+            body = m.group(1)
+            tm = re.search(r'xcursor-theme\s+"([^"]+)"', body)
+            if tm:
+                theme = tm.group(1)
+            sm = re.search(r'xcursor-size\s+(\d+)', body)
+            if sm:
+                size = int(sm.group(1))
+    except Exception:
+        pass
+    return {"theme": theme, "size": size}
+
+
+def update_niri_cursor(theme=None, size=None):
+    """Apply cursor theme and size to Niri config.kdl, gsettings, and ~/.icons/default."""
+    try:
+        cur = get_niri_cursor_state()
+        new_theme = cur["theme"] if theme is None else str(theme)
+        new_size = cur["size"] if size is None else int(size)
+
+        with open(CONFIG_KDL_PATH, "r") as f:
+            content = f.read()
+
+        new_block = (
+            f'cursor {{\n'
+            f'    xcursor-theme "{new_theme}"\n'
+            f'    xcursor-size {new_size}\n'
+            f'}}'
+        )
+        if re.search(r'cursor\s*\{[^}]*\}', content):
+            content = re.sub(r'cursor\s*\{[^}]*\}', new_block, content, count=1)
+        elif re.search(r'prefer-no-csd\b', content):
+            content = re.sub(r'(prefer-no-csd\b[^\n]*\n)', r'\1\n' + new_block + '\n', content, count=1)
+        else:
+            content = new_block + "\n\n" + content
+
+        with open(CONFIG_KDL_PATH, "w") as f:
+            f.write(content)
+        sync_kdl_to_dotfile(content)
+
+        # Update ~/.icons/default/index.theme for XWayland / fallback apps
+        default_dir = os.path.expanduser("~/.icons/default")
+        os.makedirs(default_dir, exist_ok=True)
+        with open(os.path.join(default_dir, "index.theme"), "w") as f:
+            f.write(f"[Icon Theme]\nName=Default\nInherits={new_theme}\n")
+
+        def _apply_live():
+            subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", new_theme], capture_output=True)
+            subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(new_size)], capture_output=True)
+            subprocess.run(["niri", "msg", "action", "load-config-file"], capture_output=True)
+        threading.Thread(target=_apply_live, daemon=True).start()
+    except Exception as e:
+        print(f"Error updating cursor: {e}")
+
+
+def install_cursor_theme_from_path(src_path):
+    """Install one or more Xcursor themes from a directory or archive into ~/.local/share/icons."""
+    import tempfile
+    import zipfile
+    import tarfile
+
+    os.makedirs(CURSOR_USER_DIR, exist_ok=True)
+    installed = []
+
+    def _find_cursor_roots(base_dir):
+        roots = []
+        if os.path.isdir(os.path.join(base_dir, "cursors")):
+            roots.append(base_dir)
+            return roots
+        for root, dirs, _files in os.walk(base_dir):
+            if "cursors" in dirs:
+                roots.append(root)
+                dirs.remove("cursors")
+        return roots
+
+    try:
+        if os.path.isdir(src_path):
+            roots = _find_cursor_roots(src_path)
+            if not roots:
+                return False, [], "No 'cursors' folder found in the selected directory."
+            for r in roots:
+                name = os.path.basename(os.path.abspath(r))
+                dest = os.path.join(CURSOR_USER_DIR, name)
+                if os.path.exists(dest):
+                    shutil.rmtree(dest)
+                shutil.copytree(r, dest, symlinks=True)
+                installed.append(name)
+            return True, installed, ""
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            lower = src_path.lower()
+            if lower.endswith(".zip"):
+                with zipfile.ZipFile(src_path, "r") as zf:
+                    zf.extractall(tmpdir)
+            elif any(lower.endswith(ext) for ext in (".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tbz2", ".tar")):
+                with tarfile.open(src_path, "r:*") as tf:
+                    tf.extractall(tmpdir)
+            else:
+                return False, [], "Unsupported format. Select a folder or .tar.xz / .tar.gz / .zip archive."
+
+            roots = _find_cursor_roots(tmpdir)
+            if not roots:
+                return False, [], "Archive does not contain a valid Xcursor theme (missing 'cursors/' directory)."
+            for r in roots:
+                name = os.path.basename(os.path.abspath(r))
+                if name in ("", os.path.basename(tmpdir)):
+                    name = os.path.splitext(os.path.basename(src_path))[0].split(".")[0]
+                dest = os.path.join(CURSOR_USER_DIR, name)
+                if os.path.exists(dest):
+                    shutil.rmtree(dest)
+                shutil.copytree(r, dest, symlinks=True)
+                installed.append(name)
+            return True, installed, ""
+    except Exception as e:
+        return False, [], str(e)
+
+
+def remove_custom_cursor_theme(theme_id):
+    """Remove a user-installed cursor theme from ~/.local/share/icons or ~/.icons."""
+    for base in (CURSOR_USER_DIR, os.path.expanduser("~/.icons")):
+        target = os.path.join(base, theme_id)
+        if os.path.isdir(target) and os.path.abspath(target).startswith(os.path.abspath(base) + os.sep):
+            shutil.rmtree(target)
+            return True
+    return False
 
 def get_audio_devices():
     try:
@@ -1412,6 +1646,7 @@ class NiriSettingsApp(Gtk.Window):
         }
 
         self.current_display_tab = None
+        self._cursor_sync_listeners = []
         self.build_sidebar()
         self.load_page("display")
         first_row = self.sidebar_list.get_row_at_index(0)
@@ -1485,6 +1720,167 @@ class NiriSettingsApp(Gtk.Window):
                 self.stack.add_named(widget, page_id)
                 widget.show_all()
                 self.pages_built[page_id] = widget
+
+    def _notify_cursor_changed(self):
+        for cb in list(self._cursor_sync_listeners):
+            try:
+                cb()
+            except Exception:
+                pass
+
+    def _open_add_cursor_dialog(self, pick_folder=False):
+        action = Gtk.FileChooserAction.SELECT_FOLDER if pick_folder else Gtk.FileChooserAction.OPEN
+        title = "Select Cursor Theme Folder" if pick_folder else "Install Cursor Theme Archive"
+        dlg = Gtk.FileChooserDialog(
+            title=title,
+            parent=self,
+            action=action
+        )
+        dlg.add_buttons(
+            Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
+            "Install", Gtk.ResponseType.OK
+        )
+        if not pick_folder:
+            flt = Gtk.FileFilter()
+            flt.set_name("Cursor Archives (*.tar.xz, *.tar.gz, *.tar.bz2, *.zip)")
+            for pat in ("*.tar.xz", "*.txz", "*.tar.gz", "*.tgz", "*.tar.bz2", "*.tbz2", "*.tar", "*.zip"):
+                flt.add_pattern(pat)
+            dlg.add_filter(flt)
+        resp = dlg.run()
+        path = dlg.get_filename() if resp == Gtk.ResponseType.OK else None
+        dlg.destroy()
+
+        if not path:
+            return
+
+        ok, installed, err = install_cursor_theme_from_path(path)
+        if ok and installed:
+            update_niri_cursor(theme=installed[0])
+            self._notify_cursor_changed()
+            msg = Gtk.MessageDialog(
+                transient_for=self,
+                flags=0,
+                message_type=Gtk.MessageType.INFO,
+                buttons=Gtk.ButtonsType.OK,
+                text="Pointer Theme Installed"
+            )
+            msg.format_secondary_text(
+                f"Installed and activated: {', '.join(installed)}\n"
+                f"Saved to {CURSOR_USER_DIR}"
+            )
+            msg.run()
+            msg.destroy()
+        else:
+            msg = Gtk.MessageDialog(
+                transient_for=self,
+                flags=0,
+                message_type=Gtk.MessageType.ERROR,
+                buttons=Gtk.ButtonsType.OK,
+                text="Could Not Install Pointer Theme"
+            )
+            msg.format_secondary_text(err or "Unknown error.")
+            msg.run()
+            msg.destroy()
+
+    def _add_pointer_rows_to_card(self, card):
+        """Add Pointer Theme (with Add/Remove) and Cursor Size rows to a SettingsCard."""
+        syncing = [False]
+
+        theme_combo = Gtk.ComboBoxText()
+        size_combo = Gtk.ComboBoxText()
+        size_combo.append("24", "24 px (Standard)")
+        size_combo.append("32", "32 px (Medium)")
+        size_combo.append("48", "48 px (Large / High DPI)")
+        size_combo.append("64", "64 px (Extra Large)")
+
+        add_btn = Gtk.Button(label="Add Archive...")
+        add_btn.set_tooltip_text("Install a new pointer theme from .tar.xz / .tar.gz / .zip")
+        add_btn.connect("clicked", lambda *_: self._open_add_cursor_dialog(pick_folder=False))
+
+        add_dir_btn = Gtk.Button(label="Add Folder...")
+        add_dir_btn.set_tooltip_text("Install a pointer theme from an extracted folder")
+        add_dir_btn.connect("clicked", lambda *_: self._open_add_cursor_dialog(pick_folder=True))
+
+        del_btn = Gtk.Button()
+        del_btn.set_image(Gtk.Image.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.BUTTON))
+        del_btn.set_tooltip_text("Remove selected custom pointer theme")
+
+        themes_by_id = {}
+
+        def _refresh():
+            syncing[0] = True
+            try:
+                cur_state = get_niri_cursor_state()
+                themes = get_installed_cursor_themes()
+                themes_by_id.clear()
+                theme_combo.remove_all()
+                for t in themes:
+                    themes_by_id[t["id"]] = t
+                    label = t["name"]
+                    theme_combo.append(t["id"], label)
+                active_id = cur_state["theme"] if cur_state["theme"] in themes_by_id else (themes[0]["id"] if themes else "Adwaita")
+                theme_combo.set_active_id(active_id)
+                del_btn.set_sensitive(bool(themes_by_id.get(active_id, {}).get("custom", False)))
+
+                s_str = str(cur_state["size"])
+                size_combo.set_active_id(s_str if s_str in ("24", "32", "48", "64") else "24")
+            finally:
+                syncing[0] = False
+
+        def _on_theme_changed(c):
+            if syncing[0]:
+                return
+            tid = c.get_active_id()
+            if not tid:
+                return
+            del_btn.set_sensitive(bool(themes_by_id.get(tid, {}).get("custom", False)))
+            update_niri_cursor(theme=tid)
+            self._notify_cursor_changed()
+
+        def _on_size_changed(c):
+            if syncing[0]:
+                return
+            sid = c.get_active_id()
+            if not sid:
+                return
+            update_niri_cursor(size=int(sid))
+            self._notify_cursor_changed()
+
+        def _on_delete_clicked(_btn):
+            tid = theme_combo.get_active_id()
+            if not tid or not themes_by_id.get(tid, {}).get("custom", False):
+                return
+            if remove_custom_cursor_theme(tid):
+                fallback = "Adwaita" if "Adwaita" in themes_by_id else None
+                if fallback:
+                    update_niri_cursor(theme=fallback)
+                self._notify_cursor_changed()
+
+        theme_combo.connect("changed", _on_theme_changed)
+        size_combo.connect("changed", _on_size_changed)
+        del_btn.connect("clicked", _on_delete_clicked)
+
+        self._cursor_sync_listeners.append(_refresh)
+        _refresh()
+
+        theme_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        theme_box.pack_start(theme_combo, False, False, 0)
+        theme_box.pack_start(add_btn, False, False, 0)
+        theme_box.pack_start(add_dir_btn, False, False, 0)
+        theme_box.pack_start(del_btn, False, False, 0)
+
+        card.add_row(create_setting_row(
+            "input-mouse",
+            "Mouse Pointer Theme",
+            "Switch pointer style or install new cursor themes from archives or folders",
+            theme_box
+        ))
+        card.add_row(create_setting_row(
+            "zoom-in-symbolic",
+            "Mouse Cursor Size",
+            "Adjust cursor arrow and pointer dimensions",
+            size_combo
+        ))
 
     def reload_display_page(self):
         if "display" in self.pages_built:
@@ -2480,21 +2876,7 @@ class NiriSettingsApp(Gtk.Window):
             icon_combo
         ))
 
-        # Cursor Size Dropdown
-        cur_cursor_size = run_cmd("gsettings get org.gnome.desktop.interface cursor-size").strip() or "24"
-        cursor_combo = Gtk.ComboBoxText()
-        cursor_combo.append("24", "24 px (Standard)")
-        cursor_combo.append("32", "32 px (Medium)")
-        cursor_combo.append("48", "48 px (Large / High DPI)")
-        cursor_combo.set_active_id(cur_cursor_size if cur_cursor_size in ["24", "32", "48"] else "24")
-        cursor_combo.connect("changed", lambda c: async_cmd(f"gsettings set org.gnome.desktop.interface cursor-size {c.get_active_id()}"))
-
-        style_card.add_row(create_setting_row(
-            "input-mouse",
-            "Mouse Cursor Size",
-            "Adjust cursor arrow and pointer dimensions",
-            cursor_combo
-        ))
+        self._add_pointer_rows_to_card(style_card)
 
         # Niri Window Gaps & Borders
         kdl_state = get_niri_input_state()
@@ -2538,6 +2920,22 @@ class NiriSettingsApp(Gtk.Window):
             "Dual-Kawase Background Blur",
             "Hardware-accelerated frosted glass effect on translucent windows, terminals, and menus",
             blur_switch
+        ))
+
+        # 1b. Blur Scope (GPU / Battery Profile)
+        scope_combo = Gtk.ComboBoxText()
+        scope_combo.append("all", "All Windows (Full Glass)")
+        scope_combo.append("terminals_floating", "Terminals & Floating (Battery)")
+        scope_combo.append("overlays", "Overlays Only (Min GPU)")
+        scope_combo.set_active_id(blur_state.get("scope", "all"))
+        scope_combo.set_sensitive(blur_state["enabled"])
+        scope_combo.connect("changed", lambda c: update_niri_blur(scope=c.get_active_id()))
+
+        blur_card.add_row(create_setting_row(
+            "battery-good",
+            "Blur Scope (GPU / Battery)",
+            "Limit window blur to terminals & floating dialogs to save GPU power on 120Hz",
+            scope_combo
         ))
 
         # 2. Blur Quality (Passes)
@@ -2585,6 +2983,7 @@ class NiriSettingsApp(Gtk.Window):
             blur_timer[0] = GLib.timeout_add(120, _apply)
 
         def on_blur_toggled(sw, state):
+            scope_combo.set_sensitive(state)
             passes_scale.set_sensitive(state)
             offset_scale.set_sensitive(state)
             sat_scale.set_sensitive(state)
@@ -3311,6 +3710,12 @@ class NiriSettingsApp(Gtk.Window):
             "Automatically activate window focus under cursor without requiring a click",
             ffm_sw
         ))
+
+        # Mouse Pointer & Cursor Card
+        vbox.pack_start(Gtk.Label(label="MOUSE POINTER & CURSOR", xalign=0, name="section-caption"), False, False, 0)
+        pointer_card = SettingsCard()
+        vbox.pack_start(pointer_card, False, False, 0)
+        self._add_pointer_rows_to_card(pointer_card)
 
         return scroll
 

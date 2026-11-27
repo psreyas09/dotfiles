@@ -1,5 +1,10 @@
 prefer-no-csd
 
+cursor {
+    xcursor-theme "Bibata-Modern-Amber"
+    xcursor-size 24
+}
+
 environment {
     ELECTRON_OZONE_PLATFORM_HINT "auto"
     QT_QPA_PLATFORM "wayland;xcb"
@@ -38,9 +43,9 @@ animations {
 
 blur {
     passes 3
-    offset 2.5
+    offset 3.0
     noise 0.02
-    saturation 1.30
+    saturation 1.40
 }
 
 overview {
@@ -76,6 +81,17 @@ layout {
         offset x=0 y=5
         color "#00000060"
     }
+
+    tab-indicator {
+        position "left"
+        width 6
+        gap 6
+        length total-proportion=0.5
+        corner-radius 3
+        gaps-between-tabs 4
+        active-color "#977738"
+        inactive-color "#3D3B3C"
+    }
 }
 
 // --- Window Corner Radius & Borders ---
@@ -85,12 +101,13 @@ window-rule {
     draw-border-with-background false
 }
 
-// --- Universal Background Blur (Dual-Kawase Frosted Glass) ---
+// --- BLUR-SCOPE-START ---
 window-rule {
     background-effect {
         blur true
     }
 }
+// --- BLUR-SCOPE-END ---
 
 // --- Video Players & Media Viewers (Explicitly 100% OPAQUE - No Translucency) ---
 window-rule {
@@ -152,6 +169,9 @@ window-rule {
 
 window-rule {
     match app-id="org.gnome.FileRoller"
+    match app-id="org.gnome.Calculator"
+    match app-id="xdg-desktop-portal-gtk"
+    match app-id="xdg-desktop-portal-gnome"
     match app-id="system-monitor"
     match app-id="niri-settings"
     match app-id="org.gnome.Settings"
@@ -333,7 +353,7 @@ binds {
 
     Mod+D { toggle-overview; }
     //Mod+D { close-window; }
-    Ctrl+Space{spawn "ulauncher";}
+    Alt+Space { spawn "ulauncher"; }
     // --- Terminal & Apps ---
     Mod+Return { spawn "kitty"; }
     Mod+Space { spawn "fuzzel"; }
@@ -345,6 +365,8 @@ binds {
 
     // --- Window Controls ---
     Mod+F { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
+    Mod+C { center-column; }
     Mod+R { switch-preset-column-width; }
     Mod+Minus       { set-column-width "-50"; }
     Mod+Equal       { set-column-width "+50"; }
@@ -383,6 +405,7 @@ binds {
     Mod+Escape { spawn "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/power-menu.py"; }
     Mod+Alt+T { spawn "bash" "/home/sreyas/.config/niri/theme-switcher.sh"; }
     Mod+Shift+N { spawn "swaync-client" "-t" "-sw"; }
+    Mod+Shift+Slash { show-hotkey-overlay; }
 
 
     // --- Wallpaper ---
@@ -443,17 +466,17 @@ binds {
     Mod+Shift+9    { move-column-to-workspace 9; }
     
     // --- Audio, Screen & Keyboard Brightness (OSD Popups) ---
-    XF86AudioRaiseVolume allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh volume-up"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh volume-down"; }
-    XF86AudioMute        allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh volume-mute"; }
-    XF86AudioMicMute     allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh mic-mute"; }
-    XF86MonBrightnessUp  allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh brightness-up"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh brightness-down"; }
-    XF86KbdBrightnessUp  allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh kbd-up"; }
-    XF86KbdBrightnessDown allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh kbd-down"; }
-    XF86KbdLightOnOff    allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh kbd-toggle"; }
-    XF86RFKill           allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh airplane-status"; }
-    XF86WLAN             allow-when-locked=true { spawn "bash" "-c" "/home/sreyas/.config/niri/osd.sh airplane-status"; }
+    XF86AudioRaiseVolume  allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "volume-up"; }
+    XF86AudioLowerVolume  allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "volume-down"; }
+    XF86AudioMute         allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "volume-mute"; }
+    XF86AudioMicMute      allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "mic-mute"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "brightness-up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "brightness-down"; }
+    XF86KbdBrightnessUp   allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "kbd-up"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "kbd-down"; }
+    XF86KbdLightOnOff     allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "kbd-toggle"; }
+    XF86RFKill            allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "airplane-status"; }
+    XF86WLAN              allow-when-locked=true { spawn "/home/sreyas/.config/niri/osd.sh" "airplane-status"; }
 
     // --- Screen Mirroring & Projector Mode ---
     Mod+P                allow-when-locked=false { spawn "bash" "/home/sreyas/.config/niri/mirror.sh" "toggle"; }
@@ -465,4 +488,5 @@ include "current-theme.kdl"
 output "eDP-1" {
     scale 1.0
     mode "1920x1080@120.213"
+    variable-refresh-rate
 }

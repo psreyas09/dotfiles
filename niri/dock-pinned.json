@@ -136,5 +136,15 @@
       "niri-settings",
       "niri-settings.py"
     ]
+  },
+  {
+    "name": "Obsidian",
+    "icon": [
+      "md.obsidian.Obsidian"
+    ],
+    "cmd": "/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=obsidian.sh --file-forwarding md.obsidian.Obsidian",
+    "app_ids": [
+      "md.obsidian.Obsidian"
+    ]
   }
 ]
