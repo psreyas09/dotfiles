@@ -916,14 +916,11 @@ class MediaPopup(Gtk.Window):
             self.show_animated()
 
     def show_animated(self, *_):
-        """Re-show the popup with entrance animation and restart CAVA."""
-        if hasattr(self, "cava") and self.cava and not self.cava.running:
-            self.cava.proc = None
-            self.cava.start()
-            if hasattr(self, "cover_vis"):
-                self.cover_vis.set_audio_provider(self.cava)
-        self.update_all()
+        """Re-show the popup with entrance animation and restart CAVA if playing."""
         self.start_animate_in()
+        self.update_all()
+        if hasattr(self, "cava") and self.cava and hasattr(self, "cover_vis"):
+            self.cover_vis.set_audio_provider(self.cava)
 
     def close_animated(self, *_):
         if self.is_closing:
@@ -1631,11 +1628,17 @@ class MediaPopup(Gtk.Window):
             return
 
         status = self.player.get_property("playback-status")
-        is_playing = (status == Playerctl.PlaybackStatus.PLAYING)
+        is_visible = self.get_visible() and not self.is_closing
+        is_playing = (status == Playerctl.PlaybackStatus.PLAYING) and is_visible
         if hasattr(self, "cover_vis"):
             self.cover_vis.set_playing(is_playing)
         if hasattr(self, "bongo_cat"):
             self.bongo_cat.set_playing(is_playing)
+
+        if not is_visible:
+            if hasattr(self, "cava") and self.cava:
+                self.cava.stop()
+            return
 
         if self.is_strawberry_active():
             # Strawberry outputs directly to ALSA soundcard, so run procedural visualization
@@ -2089,6 +2092,8 @@ def main():
 
     if "--daemon" in sys.argv:
         app.hide()
+        if hasattr(app, "cava") and app.cava:
+            app.cava.stop()
     else:
         app.show_animated()
 

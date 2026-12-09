@@ -100,3 +100,8 @@ export PATH='/home/sreyas/.local/bin':$PATH
 # Qwen Code PATH block end
 alias python3='/usr/bin/python3'
 alias python='/usr/bin/python3'
+. "$HOME/.cargo/env"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"

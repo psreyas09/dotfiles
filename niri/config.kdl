@@ -1,7 +1,7 @@
 prefer-no-csd
 
 cursor {
-    xcursor-theme "Bibata-Modern-Amber"
+    xcursor-theme "Bibata-Modern-Classic"
     xcursor-size 24
 }
 
@@ -217,7 +217,7 @@ window-rule {
 
 // --- File Managers (Frosted Glass) ---
 window-rule {
-    match app-id=r#"org\.gnome\.Nautilus|[Nn]autilus|thunar|nemo|dolphin|pcmanfm"#
+    match app-id=r#"org\.gnome\.Nautilus|[Nn]autilus|thunar|nemo|dolphin|pcmanfm|dev\.noctalia\.luciole|luciole"#
     opacity 0.90
 }
 
@@ -322,9 +322,10 @@ layer-rule {
 spawn-at-startup "lxpolkit"
 
 spawn-at-startup "waybar"
-spawn-at-startup "swaync"
+spawn-at-startup "env" "GSK_RENDERER=cairo" "swaync"
 // spawn-at-startup "/home/sreyas/.config/niri/kbd-backlight-watcher"  // Managed by systemd user service: kbd-backlight-osd.service
-spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/power-menu.py" "--daemon"
+// On-demand power menu (0 MB RAM when idle; launched via Mod+Escape or Waybar)
+// spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/power-menu.py" "--daemon"
 spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/dashboard.py" "--daemon"
 // Keep the app grid hot: icons are decoded once at login instead of after opening it.
 spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/niri/app-grid.py" "--daemon"
@@ -389,6 +390,7 @@ binds {
     // --- Direct Lock & Auto-Lock Toggle ---
     Mod+L { spawn "/home/sreyas/.config/niri/lock-screen.sh"; }
     Mod+Shift+L { spawn "bash" "/home/sreyas/.config/niri/toggle-autolock.sh"; }
+    Mod+Shift+P { power-off-monitors; }
 
     Mod+Shift+B { spawn "sh" "-c" "killall waybar; waybar"; }
 
@@ -488,5 +490,4 @@ include "current-theme.kdl"
 output "eDP-1" {
     scale 1.0
     mode "1920x1080@120.213"
-    variable-refresh-rate
 }

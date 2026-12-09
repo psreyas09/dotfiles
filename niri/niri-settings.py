@@ -15,10 +15,11 @@ import cairo
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
+gi.require_version('Gio', '2.0')
 gi.require_version('GdkPixbuf', '2.0')
 gi.require_version('Pango', '1.0')
 gi.require_version('PangoCairo', '1.0')
-from gi.repository import Gtk, Gdk, GLib, GdkPixbuf, Pango, PangoCairo
+from gi.repository import Gtk, Gdk, GLib, Gio, GdkPixbuf, Pango, PangoCairo
 
 GLib.set_prgname("niri-settings")
 GLib.set_application_name("Niri Settings")
@@ -4003,8 +4004,97 @@ class NiriSettingsApp(Gtk.Window):
         return scroll
 
     # ==========================================
-    # PAGE 9: DEFAULT APPLICATIONS (NEW)
+    # PAGE 9: DEFAULT APPLICATIONS
     # ==========================================
+    def _discover_mime_apps(self, mime_types, current_id="", required_categories=None):
+        """Return sorted (desktop_id, display_name) pairs for installed apps supporting any of mime_types."""
+        apps = {}
+        req_cats = set(required_categories) if required_categories else None
+        for mime in mime_types:
+            for app in Gio.AppInfo.get_all_for_type(mime):
+                app_id = app.get_id()
+                if not app_id or not app.should_show() or app_id in apps:
+                    continue
+                if req_cats:
+                    app_cats = set((app.get_categories() or "").split(";"))
+                    if not (app_cats & req_cats):
+                        continue
+                apps[app_id] = app.get_display_name() or app_id
+
+        if current_id and current_id not in apps:
+            try:
+                cur_app = Gio.DesktopAppInfo.new(current_id)
+                apps[current_id] = cur_app.get_display_name() if cur_app else current_id
+            except Exception:
+                apps[current_id] = current_id
+
+        return sorted(apps.items(), key=lambda item: item[1].lower())
+
+    def _build_app_combo(self, items, current_id, on_select):
+        """Build a Gtk.ComboBoxText populated with (id, label) pairs and wired to on_select(id)."""
+        combo = Gtk.ComboBoxText()
+        for item_id, label in items:
+            combo.append(item_id, label)
+        if current_id and any(item_id == current_id for item_id, _ in items):
+            combo.set_active_id(current_id)
+        elif items:
+            combo.set_active(0)
+
+        def _on_changed(c):
+            active = c.get_active_id()
+            if active:
+                on_select(active)
+
+        combo.connect("changed", _on_changed)
+        return combo
+
+    def _discover_terminal_apps(self, current_exec=""):
+        """Return sorted (executable, display_name) pairs for installed TerminalEmulator apps."""
+        terms = {}
+        for app in Gio.AppInfo.get_all():
+            if not app.should_show():
+                continue
+            cats = (app.get_categories() or "").split(";")
+            if "TerminalEmulator" not in cats:
+                continue
+            exe = os.path.basename(app.get_executable() or "")
+            if exe and exe not in terms:
+                terms[exe] = app.get_display_name() or exe
+
+        if current_exec and current_exec not in terms:
+            terms[current_exec] = current_exec
+
+        return sorted(terms.items(), key=lambda item: item[1].lower())
+
+    def _get_kdl_terminal(self):
+        """Read the terminal executable bound to Mod+Return in config.kdl."""
+        try:
+            with open(CONFIG_KDL_PATH, "r") as f:
+                m = re.search(r'Mod\+Return\s*\{\s*spawn\s+"([^"]+)"', f.read())
+                if m:
+                    return m.group(1)
+        except Exception:
+            pass
+        return "kitty"
+
+    def _set_kdl_terminal(self, new_term):
+        """Update the Mod+Return terminal spawn command in config.kdl and dotfile."""
+        try:
+            with open(CONFIG_KDL_PATH, "r") as f:
+                content = f.read()
+            updated, count = re.subn(
+                r'(Mod\+Return\s*\{\s*spawn\s+)"[^"]+"',
+                rf'\1"{new_term}"',
+                content,
+                count=1,
+            )
+            if count > 0 and updated != content:
+                with open(CONFIG_KDL_PATH, "w") as f:
+                    f.write(updated)
+                sync_kdl_to_dotfile(updated)
+        except Exception as e:
+            print(f"Error updating terminal in config.kdl: {e}", file=sys.stderr)
+
     def page_defaults(self):
         scroll, vbox = self.make_page_container("Default Applications", "Configure preferred web browser, file manager, text editor, and terminal")
 
@@ -4013,12 +4103,16 @@ class NiriSettingsApp(Gtk.Window):
 
         # Default Web Browser
         cur_browser = run_cmd("xdg-settings get default-web-browser")
-        browser_combo = Gtk.ComboBoxText()
-        browser_combo.append("app.zen_browser.zen.desktop", "Zen Browser")
-        browser_combo.append("google-chrome.desktop", "Google Chrome")
-        browser_combo.set_active_id(cur_browser if "zen" in cur_browser or "chrome" in cur_browser else "app.zen_browser.zen.desktop")
-        browser_combo.connect("changed", lambda c: async_cmd(f"xdg-settings set default-web-browser {c.get_active_id()}"))
-
+        browsers = self._discover_mime_apps(
+            ["x-scheme-handler/http", "x-scheme-handler/https"],
+            cur_browser,
+            required_categories={"WebBrowser"},
+        )
+        browser_combo = self._build_app_combo(
+            browsers,
+            cur_browser,
+            lambda app_id: async_cmd(f"xdg-settings set default-web-browser {app_id}"),
+        )
         app_card.add_row(create_setting_row(
             "web-browser",
             "Default Web Browser",
@@ -4028,11 +4122,16 @@ class NiriSettingsApp(Gtk.Window):
 
         # Default File Manager
         cur_fm = run_cmd("xdg-mime query default inode/directory")
-        fm_combo = Gtk.ComboBoxText()
-        fm_combo.append("org.gnome.Nautilus.desktop", "GNOME Files (Nautilus)")
-        fm_combo.set_active_id("org.gnome.Nautilus.desktop")
-        fm_combo.connect("changed", lambda c: async_cmd(f"xdg-mime default {c.get_active_id()} inode/directory"))
-
+        file_managers = self._discover_mime_apps(
+            ["inode/directory"],
+            cur_fm,
+            required_categories={"FileManager"},
+        )
+        fm_combo = self._build_app_combo(
+            file_managers,
+            cur_fm,
+            lambda app_id: async_cmd(f"xdg-mime default {app_id} inode/directory"),
+        )
         app_card.add_row(create_setting_row(
             "system-file-manager",
             "Default File Manager",
@@ -4042,12 +4141,16 @@ class NiriSettingsApp(Gtk.Window):
 
         # Default Text / Code Editor
         cur_editor = run_cmd("xdg-mime query default text/plain")
-        editor_combo = Gtk.ComboBoxText()
-        editor_combo.append("code.desktop", "Visual Studio Code")
-        editor_combo.append("org.gnome.gedit.desktop", "GNOME Text Editor (Gedit)")
-        editor_combo.set_active_id(cur_editor if "code" in cur_editor or "gedit" in cur_editor else "code.desktop")
-        editor_combo.connect("changed", lambda c: async_cmd(f"xdg-mime default {c.get_active_id()} text/plain"))
-
+        editors = self._discover_mime_apps(
+            ["text/plain"],
+            cur_editor,
+            required_categories={"TextEditor", "IDE"},
+        )
+        editor_combo = self._build_app_combo(
+            editors,
+            cur_editor,
+            lambda app_id: async_cmd(f"xdg-mime default {app_id} text/plain"),
+        )
         app_card.add_row(create_setting_row(
             "accessories-text-editor",
             "Default Code / Text Editor",
@@ -4055,12 +4158,15 @@ class NiriSettingsApp(Gtk.Window):
             editor_combo
         ))
 
-        # Default Terminal
+        # Default Terminal Emulator
+        cur_term = self._get_kdl_terminal()
+        terminals = self._discover_terminal_apps(cur_term)
+        term_combo = self._build_app_combo(terminals, cur_term, self._set_kdl_terminal)
         app_card.add_row(create_setting_row(
             "utilities-terminal",
             "Default Terminal Emulator",
-            "GPU-accelerated Kitty terminal configured for Niri hotkeys",
-            Gtk.Label(label="Kitty Terminal")
+            "Terminal emulator launched by the Niri Mod+Return shortcut",
+            term_combo
         ))
 
         return scroll

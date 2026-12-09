@@ -3,19 +3,22 @@
   "positionX": "right",
   "positionY": "top",
   "layer": "overlay",
-  "control-center-margin-top": 8,
-  "control-center-margin-bottom": 8,
-  "control-center-margin-right": 8,
-  "control-center-margin-left": 8,
-  "notification-icon-size": 48,
-  "notification-body-image-height": 100,
-  "notification-body-image-width": 200,
+  "layer-shell-cover-screen": true,
+  "control-center-margin-top": 10,
+  "control-center-margin-bottom": 10,
+  "control-center-margin-right": 10,
+  "control-center-margin-left": 10,
+  "notification-icon-size": 44,
+  "notification-body-image-height": 120,
+  "notification-body-image-width": 220,
+  "notification-window-width": 380,
   "timeout": 6,
   "timeout-low": 3,
   "timeout-critical": 0,
+  "transition-time": 250,
   "fit-to-clear": true,
-  "control-center-width": 420,
-  "control-center-height": 680,
+  "control-center-width": 410,
+  "control-center-height": 700,
   "notification-visibility": {
     "osd": {
       "state": "transient",
@@ -38,32 +41,33 @@
       "button-text": "Clear All"
     },
     "buttons-grid": {
+      "buttons-per-row": 3,
       "actions": [
         {
-          "label": " Screenshot",
+          "label": "  Screenshot",
           "command": "bash -c 'swaync-client -t -sw 2>/dev/null; sleep 0.2; niri msg action screenshot'"
         },
         {
-          "label": " Themes",
+          "label": "  Themes",
           "command": "bash -c 'swaync-client -t -sw 2>/dev/null; bash /home/sreyas/.config/niri/theme-switcher.sh'"
         },
         {
-          "label": " Wallpaper",
+          "label": "  Wallpaper",
           "command": "bash -c 'swaync-client -t -sw 2>/dev/null; bash /home/sreyas/.config/niri/wallpaper-picker.sh'"
         },
         {
-          "label": " Audio",
+          "label": "  Audio",
           "command": "pavucontrol"
         },
         {
-          "label": "󱈑 Conservation",
+          "label": "󱈑  Conserve",
           "type": "toggle",
           "active": true,
           "command": "bash /home/sreyas/.config/swaync/toggle-conservation.sh",
           "update-command": "bash /home/sreyas/.config/swaync/toggle-conservation.sh status"
         },
         {
-          "label": " Lock",
+          "label": "  Lock",
           "command": "swaylock"
         }
       ]
@@ -72,8 +76,10 @@
       "text": "Do Not Disturb"
     },
     "mpris": {
-      "image-size": 85,
-      "image-radius": 12
+      "image-size": 76,
+      "image-radius": 12,
+      "autohide": true,
+      "show-album-art": "always"
     },
     "volume": {
       "label": " "

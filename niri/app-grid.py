@@ -33,6 +33,8 @@ if os.path.exists(PID_FILE):
     except OSError:
         pass
 
+import ctypes
+import gc
 import time
 import subprocess
 
@@ -53,6 +55,14 @@ CATS_MAP = {
     "Utilities": ["utility", "calculator", "clock", "scanning", "printing", "x-gnome-utilities", "accessories", "archiving"],
     "System": ["system", "settings", "desktopsettings", "hardwaresettings", "filemanager", "terminalemulator", "monitor", "packagemanager", "filesystem"]
 }
+
+def trim_memory():
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:
+        pass
+
 
 def handle_cli_and_ipc():
     try:
@@ -185,6 +195,8 @@ class AppGridOverlay(Gtk.Window):
         self.show_all()
         if start_hidden:
             self.hide()
+            self.background.clear()
+            trim_memory()
         else:
             self.show_overlay()
 
@@ -194,6 +206,9 @@ class AppGridOverlay(Gtk.Window):
 
     def on_sigusr2(self):
         """Reload the blurred wallpaper background (sent by wallpaper-picker after wallpaper change)."""
+        if not self.get_visible():
+            self.background.clear()
+            return True
         if os.path.exists(BLURRED_WALL_PATH):
             try:
                 self.background.set_from_file(BLURRED_WALL_PATH)
@@ -220,10 +235,17 @@ class AppGridOverlay(Gtk.Window):
         self._is_closing = False
         self.search_entry.set_text("")
         self.on_category_clicked(None, "All")
+        self.background.clear()
+        trim_memory()
 
     def show_overlay(self, *_):
         self._is_closing = False
         self._stop_fade()
+        if os.path.exists(BLURRED_WALL_PATH) and self.background.get_storage_type() == Gtk.ImageType.EMPTY:
+            try:
+                self.background.set_from_file(BLURRED_WALL_PATH)
+            except GLib.Error:
+                pass
         self.search_entry.set_text("")
         self.on_category_clicked(None, "All")
         self.set_opacity(0.0)
@@ -627,6 +649,8 @@ class AppGridOverlay(Gtk.Window):
             self.app_items.append((name, exec_name, cats, tile))
 
         self.flowbox.show_all()
+        _ICON_PIXBUFS.clear()
+        trim_memory()
 
     def apply_css(self):
         css_provider = Gtk.CssProvider()

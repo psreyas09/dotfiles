@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import os
 import sys
+import gc
+import ctypes
 import time
 import json
 import signal
@@ -18,6 +20,14 @@ from gi.repository import Gtk, Gdk, GtkLayerShell, GLib, GdkPixbuf, Gio, cairo
 import cairo
 
 PID_FILE = "/tmp/macos_dock.pid"
+
+
+def trim_memory():
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:
+        pass
 PINNED_CONFIG_FILE = os.path.expanduser("~/.config/niri/dock-pinned.json")
 DOTFILE_PINNED_FILE = os.path.expanduser("~/dotfile/niri/dock-pinned.json")
 
@@ -2583,6 +2593,8 @@ def main():
 
     app = MacOSDock()
     app.show_all()
+    trim_memory()
+    GLib.timeout_add(3000, lambda: (trim_memory(), False)[1])
     Gtk.main()
 
 if __name__ == "__main__":

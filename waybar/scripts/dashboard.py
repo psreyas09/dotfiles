@@ -12,6 +12,8 @@ Provides:
 
 import os
 import sys
+import gc
+import ctypes
 import time
 import math
 import json
@@ -33,6 +35,14 @@ gi.require_version('PangoCairo', '1.0')
 from gi.repository import Gtk, Gdk, GtkLayerShell, GLib, Pango, PangoCairo, GdkPixbuf
 
 PID_FILE = "/tmp/waybar_dashboard.pid"
+
+
+def trim_memory():
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:
+        pass
 TAB_FILE = "/tmp/waybar_dashboard_tab"
 THEME_CSS = "/home/sreyas/.config/waybar/current-theme.css"
 # A short grace period lets the pointer travel from the clock trigger into the
@@ -181,6 +191,7 @@ class DashboardWindow(Gtk.Window):
 
         self.setup_ui()
         self.apply_css()
+        trim_memory()
 
         # Regular refresh timer (every 1.5 seconds)
         GLib.timeout_add(1500, self.on_refresh_tick)
@@ -314,6 +325,7 @@ class DashboardWindow(Gtk.Window):
             self.anim_tick_id = None
             self.anim_last_time = None
             self.hide()
+            trim_memory()
             return False
 
         return True
@@ -1187,7 +1199,7 @@ class DashboardWindow(Gtk.Window):
 
         def fetch():
             try:
-                out = subprocess.check_output(["/home/sreyas/.config/waybar/weather.sh"], text=True, timeout=3)
+                out = subprocess.check_output(["/home/sreyas/.config/waybar/weather.sh"], text=True, timeout=8)
                 data = json.loads(out)
                 text = data.get("text", "")
                 parts = text.split(maxsplit=1)
@@ -1195,15 +1207,18 @@ class DashboardWindow(Gtk.Window):
                 temp = parts[1] if len(parts) > 1 else ""
                 desc = data.get("tooltip", "").replace("Current Weather:", "").strip()
 
+                if not temp or temp == "N/A":
+                    self._last_weather_time = time.time() - 270
+
                 def update_ui():
                     if hasattr(self, "lbl_weather_icon"):
                         self.lbl_weather_icon.set_text(icon)
-                        self.lbl_weather_temp.set_text(temp or "28°C")
-                        self.lbl_weather_desc.set_text(desc or "Partly Cloudy")
+                        self.lbl_weather_temp.set_text(temp or "--°C")
+                        self.lbl_weather_desc.set_text(desc or "Weather unavailable")
                     return False
                 GLib.idle_add(update_ui)
             except Exception:
-                pass
+                self._last_weather_time = time.time() - 270
 
         threading.Thread(target=fetch, daemon=True).start()
 
@@ -1306,7 +1321,10 @@ class DashboardWindow(Gtk.Window):
                     parts = [p.strip() for p in smi_out.strip().split(",")]
                     if len(parts) >= 3:
                         gpu_name = parts[0]
-                        gpu_temp = f"{parts[1]}.0°C"
+                        try:
+                            gpu_temp = f"{float(parts[1]):.1f}°C"
+                        except ValueError:
+                            gpu_temp = f"{parts[1]}°C"
                         gpu_usage = f"{parts[2]}%"
                 except Exception:
                     pass
@@ -2027,6 +2045,7 @@ class HoverTriggerWindow(Gtk.Window):
             return False
         if self.app.is_fullscreen_active():
             self.hide()
+            trim_memory()
             return False
         self.app.on_trigger_enter()
         return False
@@ -2040,6 +2059,7 @@ class HoverTriggerWindow(Gtk.Window):
     def on_button_press(self, widget, event):
         if self.app.is_fullscreen_active():
             self.hide()
+            trim_memory()
             return False
         self.app.on_trigger_click()
         return True

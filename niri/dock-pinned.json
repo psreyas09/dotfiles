@@ -89,30 +89,6 @@
     ]
   },
   {
-    "name": "YouTube Music",
-    "icon": [
-      "youtube-music",
-      "com.github.th-ch.youtube-music"
-    ],
-    "cmd": "\"/opt/YouTube Music/youtube-music\"",
-    "app_ids": [
-      "com.github.th-ch.youtube-music"
-    ]
-  },
-  {
-    "name": "BitChord",
-    "icon": [
-      "/opt/bitchord/lib/BitChord.png",
-      "bitchord-BitChord",
-      "com-music-bitchord-desktop-MainKt"
-    ],
-    "cmd": "/opt/bitchord/bin/BitChord",
-    "app_ids": [
-      "com-music-bitchord-desktop-MainKt",
-      "bitchord-BitChord"
-    ]
-  },
-  {
     "name": "Strawberry",
     "icon": [
       "strawberry",
@@ -145,6 +121,16 @@
     "cmd": "/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=obsidian.sh --file-forwarding md.obsidian.Obsidian",
     "app_ids": [
       "md.obsidian.Obsidian"
+    ]
+  },
+  {
+    "name": "YT Music",
+    "icon": [
+      "ytm-rs"
+    ],
+    "cmd": "ytm-rs",
+    "app_ids": [
+      "ytm-rs"
     ]
   }
 ]
