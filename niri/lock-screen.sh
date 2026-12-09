@@ -9,7 +9,7 @@ set -euo pipefail
 
 # Check if an actual (non-zombie) locker process is already running
 is_locker_active() {
-    for pid in $(pgrep -f "macos-lockscreen.py" 2>/dev/null); do
+    for pid in $(pgrep -f "glass-lockscreen.py|macos-lockscreen.py" 2>/dev/null); do
         state=$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null || true)
         if [ "$state" != "Z" ] && [ -n "$state" ]; then
             return 0
@@ -37,9 +37,15 @@ if [ ! -s "$BLURRED_WALL" ]; then
     fi
 fi
 
+GLASS_LOCKER="/home/sreyas/.config/niri/glass-lockscreen.py"
 MACOS_LOCKER="/home/sreyas/.config/niri/macos-lockscreen.py"
 
-# 1. Primary: Native macOS Sonoma Lockscreen (PyGObject + GtkSessionLock)
+# 1. Primary: Refractive Glass Clock Lockscreen (PyGObject + GtkSessionLock)
+if [ -f "$GLASS_LOCKER" ]; then
+    exec /usr/bin/python3 "$GLASS_LOCKER" "$@"
+fi
+
+# 2. Fallback: Native macOS Sonoma Lockscreen
 if [ -f "$MACOS_LOCKER" ]; then
     exec /usr/bin/python3 "$MACOS_LOCKER" "$@"
 fi

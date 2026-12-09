@@ -142,7 +142,7 @@ apply_live_wallpaper() {
     fi
 
     # Launch live wallpaper with mpvpaper
-    nohup mpvpaper -o "no-audio --loop-playlist --hwdec=nvdec --vf=scale=1920:1080 --video-zoom=0.15 --video-pan-y=0" "eDP-1" "$video" > /dev/null 2>&1 &
+    nohup mpvpaper -o "no-audio --loop-playlist --hwdec=nvdec --vf=scale=1920:1080 --video-zoom=0.15 --video-pan-y=0 --input-ipc-server=/tmp/mpvpaper-socket" "eDP-1" "$video" > /dev/null 2>&1 &
 }
 
 # Helper function to restore wallpaper at startup

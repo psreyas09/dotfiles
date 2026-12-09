@@ -1135,7 +1135,8 @@ def get_autolock_config():
         "enabled": False,
         "timeout": 300,
         "lockscreen_action": "screen-off",
-        "lockscreen_timeout": 60
+        "lockscreen_timeout": 60,
+        "clock_style": "glass"
     }
     if os.path.exists(AUTOLOCK_CONF_PATH):
         try:
@@ -1150,7 +1151,7 @@ def get_autolock_config():
     cfg["enabled"] = is_running
     return cfg
 
-def set_autolock_config(enabled=None, timeout=None, lockscreen_action=None, lockscreen_timeout=None):
+def set_autolock_config(enabled=None, timeout=None, lockscreen_action=None, lockscreen_timeout=None, clock_style=None):
     cur = get_autolock_config()
     if enabled is not None:
         cur["enabled"] = bool(enabled)
@@ -1160,6 +1161,8 @@ def set_autolock_config(enabled=None, timeout=None, lockscreen_action=None, lock
         cur["lockscreen_action"] = str(lockscreen_action)
     if lockscreen_timeout is not None:
         cur["lockscreen_timeout"] = int(lockscreen_timeout)
+    if clock_style is not None:
+        cur["clock_style"] = str(clock_style)
     for p in [AUTOLOCK_CONF_PATH, DOTFILE_AUTOLOCK_PATH]:
         try:
             os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -4449,6 +4452,31 @@ class NiriSettingsApp(Gtk.Window):
             "Lock Screen Timeout Action",
             "Action after lock screen timeout (60s): turn off screen illumination or put PC to sleep",
             lock_action_combo
+        ))
+
+        # Lock Screen Clock Style
+        clock_style_combo = Gtk.ComboBoxText()
+        clock_style_combo.append("glass", "Refractive Glass (Fredoka)")
+        clock_style_combo.append("liquid", "Liquid Glass (Gradient)")
+        clock_style_combo.append("solid", "Solid Bold White")
+        clock_style_combo.append("outline", "Glass Outline")
+        cur_clock_style = autolock_cfg.get("clock_style", "glass")
+        if cur_clock_style not in ["glass", "liquid", "solid", "outline"]:
+            cur_clock_style = "glass"
+        clock_style_combo.set_active_id(cur_clock_style)
+
+        def on_clock_style_changed(c):
+            val = c.get_active_id()
+            if val:
+                set_autolock_config(clock_style=val)
+
+        clock_style_combo.connect("changed", on_clock_style_changed)
+
+        lock_card.add_row(create_setting_row(
+            "preferences-desktop-theme",
+            "Lockscreen Clock Style",
+            "Choose the visual style for the lockscreen clock numerals",
+            clock_style_combo
         ))
 
         # Howdy Face Recognition Quick Toggle
