@@ -23,6 +23,10 @@
     "osd": {
       "state": "transient",
       "app-name": "osd"
+    },
+    "niri-screenshot": {
+      "state": "ignored",
+      "summary": "^Screenshot captured"
     }
   },
   "widgets": [

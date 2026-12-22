@@ -2,14 +2,24 @@ use gtk4::cairo;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::cell::{Cell, RefCell};
+use std::process::{Command, Stdio};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
 pub struct OsdEvent {
     pub kind: String,
     pub value: u8,
     pub label: Option<String>,
+}
+
+fn open_path(path: &str) {
+    let _ = Command::new("xdg-open")
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }
 
 pub struct DynamicIslandOsd {
@@ -22,6 +32,10 @@ pub struct DynamicIslandOsd {
     value_label: gtk4::Label,
     hide_timer: RefCell<Option<gtk4::glib::SourceId>>,
     eq_timer: RefCell<Option<gtk4::glib::SourceId>>,
+    rec_timer: RefCell<Option<gtk4::glib::SourceId>>,
+    rec_start: RefCell<Option<Instant>>,
+    showing_transient: Cell<bool>,
+    click_path: Rc<RefCell<Option<String>>>,
     eq_phase: Rc<Cell<f64>>,
     eq_playing: Rc<Cell<bool>>,
 }
@@ -118,7 +132,7 @@ impl DynamicIslandOsd {
         pill.append(&value_label);
         window.set_child(Some(&pill));
 
-        Rc::new(Self {
+        let osd = Rc::new(Self {
             window,
             pill,
             icon_label,
@@ -128,9 +142,39 @@ impl DynamicIslandOsd {
             value_label,
             hide_timer: RefCell::new(None),
             eq_timer: RefCell::new(None),
+            rec_timer: RefCell::new(None),
+            rec_start: RefCell::new(None),
+            showing_transient: Cell::new(false),
+            click_path: Rc::new(RefCell::new(None)),
             eq_phase,
             eq_playing,
-        })
+        });
+
+        // Click-to-open screenshot/recording file, or tap-to-stop active screen recording (iPhone-style)
+        let gc = gtk4::GestureClick::new();
+        {
+            let o = osd.clone();
+            gc.connect_pressed(move |_, _, _, _| {
+                if let Some(path) = o.click_path.borrow_mut().take() {
+                    open_path(&path);
+                    o.schedule_dismiss(40);
+                    return;
+                }
+                if o.rec_start.borrow().is_some() && !o.showing_transient.get() {
+                    let home = std::env::var("HOME").unwrap_or_else(|_| "/home".to_string());
+                    let script = format!("{}/.config/niri/screen-recorder.sh", home);
+                    let _ = Command::new("bash")
+                        .args([&script, "--stop"])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn();
+                }
+            });
+        }
+        osd.pill.add_controller(gc);
+
+        osd
     }
 
     fn cancel_hide(&self) {
@@ -166,6 +210,13 @@ impl DynamicIslandOsd {
         let id = gtk4::glib::timeout_add_local_once(Duration::from_millis(ms), move || {
             osd.hide_timer.borrow_mut().take();
             osd.stop_eq_anim();
+            osd.showing_transient.set(false);
+            *osd.click_path.borrow_mut() = None;
+            osd.pill.set_cursor_from_name(None);
+            if osd.rec_start.borrow().is_some() {
+                osd.render_recording_tick();
+                return;
+            }
             osd.pill.remove_css_class("osd-visible");
             let osd2 = osd.clone();
             let id2 = gtk4::glib::timeout_add_local_once(Duration::from_millis(180), move || {
@@ -177,8 +228,91 @@ impl DynamicIslandOsd {
         *self.hide_timer.borrow_mut() = Some(id);
     }
 
-    pub fn show(self: &Rc<Self>, ev: OsdEvent) {
+    fn render_recording_tick(&self) {
+        let Some(start) = *self.rec_start.borrow() else {
+            return;
+        };
+        let elapsed = start.elapsed();
+        let secs = elapsed.as_secs();
+        let text = format!("{:02}:{:02}", secs / 60, secs % 60);
+        let pulse_dim = (elapsed.as_millis() / 550) % 2 == 1;
+
+        self.pill.remove_css_class("osd-media");
+        self.pill.remove_css_class("osd-muted");
+        self.pill.add_css_class("osd-recording");
+        if pulse_dim {
+            self.pill.add_css_class("osd-rec-dim");
+        } else {
+            self.pill.remove_css_class("osd-rec-dim");
+        }
+        self.pill.set_cursor_from_name(Some("pointer"));
+        self.pill.set_tooltip_text(Some("Click to stop recording"));
+        self.eq_area.set_visible(false);
+        self.bar.set_visible(false);
+        self.text_label.set_visible(false);
+        self.icon_label.set_visible(true);
+
+        self.icon_label.set_text("\u{f192}"); // dot-circle (classic iPhone REC glyph)
+        self.value_label.set_text(&text);
+        self.reveal();
+    }
+
+    pub fn start_recording(self: &Rc<Self>) {
+        self.cancel_hide();
         self.stop_eq_anim();
+        self.showing_transient.set(false);
+        *self.click_path.borrow_mut() = None;
+        *self.rec_start.borrow_mut() = Some(Instant::now());
+        if let Some(id) = self.rec_timer.borrow_mut().take() {
+            id.remove();
+        }
+        self.render_recording_tick();
+        let osd = self.clone();
+        let id = gtk4::glib::timeout_add_local(Duration::from_millis(500), move || {
+            if osd.rec_start.borrow().is_none() {
+                osd.rec_timer.borrow_mut().take();
+                return gtk4::glib::ControlFlow::Break;
+            }
+            if !osd.showing_transient.get() {
+                osd.render_recording_tick();
+            }
+            gtk4::glib::ControlFlow::Continue
+        });
+        *self.rec_timer.borrow_mut() = Some(id);
+    }
+
+    pub fn stop_recording(self: &Rc<Self>, msg: Option<String>) {
+        *self.rec_start.borrow_mut() = None;
+        if let Some(id) = self.rec_timer.borrow_mut().take() {
+            id.remove();
+        }
+        self.pill.remove_css_class("osd-recording");
+        self.pill.remove_css_class("osd-rec-dim");
+        self.pill.set_tooltip_text(None);
+        self.show(OsdEvent {
+            kind: "record-saved".to_string(),
+            value: 0,
+            label: msg,
+        });
+    }
+
+    pub fn show(self: &Rc<Self>, ev: OsdEvent) {
+        if ev.kind == "record-start" {
+            self.start_recording();
+            return;
+        }
+        if ev.kind == "record-stop" {
+            self.stop_recording(ev.label);
+            return;
+        }
+
+        self.stop_eq_anim();
+        self.showing_transient.set(true);
+        self.pill.remove_css_class("osd-recording");
+        self.pill.remove_css_class("osd-rec-dim");
+        self.pill.set_tooltip_text(None);
+        *self.click_path.borrow_mut() = None;
+        self.pill.set_cursor_from_name(None);
 
         if ev.kind == "media" || ev.kind == "media-paused" {
             let playing = ev.kind == "media";
@@ -213,6 +347,42 @@ impl DynamicIslandOsd {
 
             self.reveal();
             self.schedule_dismiss(2600);
+            return;
+        }
+
+        if ev.kind == "screenshot" || ev.kind == "record-saved" {
+            self.pill.add_css_class("osd-media");
+            self.pill.remove_css_class("osd-muted");
+            self.eq_area.set_visible(false);
+            self.bar.set_visible(false);
+            self.icon_label.set_visible(true);
+            self.text_label.set_visible(true);
+
+            let (icon, title, dismiss_ms) = if ev.kind == "screenshot" {
+                if let Some(ref p) = ev.label {
+                    if std::path::Path::new(p).exists() {
+                        *self.click_path.borrow_mut() = Some(p.clone());
+                        self.pill.set_cursor_from_name(Some("pointer"));
+                        self.pill.set_tooltip_text(Some("Click to open screenshot"));
+                    }
+                }
+                ("\u{f030}", "Screenshot Saved", 4500_u64)
+            } else {
+                if let Some(ref p) = ev.label {
+                    if std::path::Path::new(p).exists() {
+                        *self.click_path.borrow_mut() = Some(p.clone());
+                        self.pill.set_cursor_from_name(Some("pointer"));
+                        self.pill.set_tooltip_text(Some("Click to open recording"));
+                    }
+                }
+                ("\u{f03d}", "Recording Saved", 4000_u64)
+            };
+
+            self.icon_label.set_text(icon);
+            self.text_label.set_text(title);
+            self.value_label.set_text("Open");
+            self.reveal();
+            self.schedule_dismiss(dismiss_ms);
             return;
         }
 

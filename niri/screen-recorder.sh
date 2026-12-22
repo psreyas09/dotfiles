@@ -5,6 +5,13 @@ export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 SAVE_DIR="$HOME/Videos/Recordings"
 PID_FILE="/tmp/wl-screenrec.pid"
 INFO_FILE="/tmp/wl-screenrec.info"
+ISLAND_SOCK="${XDG_RUNTIME_DIR:-/tmp}/waybar-island.sock"
+ISLAND_BIN="$HOME/.config/waybar-island/target/release/waybar-island"
+
+send_island_osd() {
+    [ -S "$ISLAND_SOCK" ] && [ -x "$ISLAND_BIN" ] || return 1
+    "$ISLAND_BIN" --osd "$@" >/dev/null 2>&1
+}
 
 mkdir -p "$SAVE_DIR"
 
@@ -24,7 +31,7 @@ stop_recording() {
     if ! is_recording; then
         notify-send "Screen Recorder" "No active recording found." -u low -i dialog-information -a "Screen Recorder"
         rm -f "$PID_FILE" "$INFO_FILE"
-        pkill -RTMIN+8 waybar 2>/dev/null
+        pkill -x -RTMIN+8 waybar 2>/dev/null
         exit 0
     fi
 
@@ -49,15 +56,19 @@ stop_recording() {
     fi
 
     rm -f "$PID_FILE" "$INFO_FILE"
-    pkill -RTMIN+8 waybar 2>/dev/null
+    pkill -x -RTMIN+8 waybar 2>/dev/null
 
     if [ -n "$target_file" ] && [ -f "$target_file" ]; then
         local filename
         filename=$(basename "$target_file")
-        notify-send "Recording Saved" "Saved to ~/Videos/Recordings/$filename" \
-            -u normal -i video-x-generic -a "Screen Recorder"
+        if ! send_island_osd record-stop 0 "$target_file"; then
+            notify-send "Recording Saved" "Saved to ~/Videos/Recordings/$filename" \
+                -u normal -i video-x-generic -a "Screen Recorder"
+        fi
     else
-        notify-send "Screen Recorder" "Recording stopped." -u low -i media-record -a "Screen Recorder"
+        if ! send_island_osd record-stop 0 "Stopped"; then
+            notify-send "Screen Recorder" "Recording stopped." -u low -i media-record -a "Screen Recorder"
+        fi
     fi
 }
 
@@ -112,12 +123,14 @@ start_recording() {
         echo "AUDIO=$with_audio"
     } > "$INFO_FILE"
 
-    pkill -RTMIN+8 waybar 2>/dev/null
+    pkill -x -RTMIN+8 waybar 2>/dev/null
 
     local audio_msg=""
     [ "$with_audio" == "audio" ] && audio_msg=" (with Audio)"
-    notify-send "Recording Started" "Mode: ${mode}${audio_msg}\nPress shortcut or click Waybar REC to stop." \
-        -u normal -i media-record -a "Screen Recorder"
+    if ! send_island_osd record-start 0; then
+        notify-send "Recording Started" "Mode: ${mode}${audio_msg}\nPress shortcut or click Waybar REC to stop." \
+            -u normal -i media-record -a "Screen Recorder"
+    fi
 }
 
 get_status() {

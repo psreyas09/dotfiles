@@ -95,6 +95,32 @@ progressbar.osd-bar progress {
     color: #a8a8ae;
 }
 
+#dynamic-island-osd.osd-recording {
+    min-width: 148px;
+    padding: 0 14px;
+    background-color: #000000;
+    background-image: linear-gradient(180deg, rgba(16, 16, 18, 0.99), rgba(0, 0, 0, 1.0));
+    border: 1px solid rgba(255, 69, 58, 0.34);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+#dynamic-island-osd.osd-recording .osd-icon {
+    color: #ff453a;
+    font-size: 14px;
+    transition: opacity 420ms ease;
+}
+
+#dynamic-island-osd.osd-recording.osd-rec-dim .osd-icon {
+    opacity: 0.45;
+}
+
+#dynamic-island-osd.osd-recording .osd-value {
+    color: #ff6961;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 800;
+}
+
 .hotspot-zone {
     background-color: rgba(255, 255, 255, 0.004);
     border: none;

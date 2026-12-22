@@ -9,9 +9,7 @@
         "custom/island-clock",
         "image#island-battery"
     ],
-    "modules-right": [
-        "custom/recorder"
-    ],
+    "modules-right": [],
     "custom/recorder": {
         "format": "{}",
         "return-type": "json",

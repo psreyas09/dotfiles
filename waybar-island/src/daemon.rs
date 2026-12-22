@@ -102,6 +102,7 @@ struct DaemonState {
     media: Rc<MediaPopup>,
     wifi: Rc<WifiPage>,
     bt: Rc<BtPage>,
+    #[allow(dead_code)]
     power: Rc<PowerPage>,
     osd: Rc<DynamicIslandOsd>,
 }
@@ -917,6 +918,50 @@ pub fn run() {
                 thread::sleep(Duration::from_secs(3));
             }
         });
+
+        // Native GIO directory monitor on ~/Pictures/Screenshots (0% idle CPU, auto-fires on Print/Ctrl+Print/Alt+Print)
+        if let Ok(home) = std::env::var("HOME") {
+            let ss_dir = PathBuf::from(home).join("Pictures/Screenshots");
+            let gfile = gtk4::gio::File::for_path(&ss_dir);
+            if let Ok(monitor) =
+                gfile.monitor_directory(gtk4::gio::FileMonitorFlags::NONE, gtk4::gio::Cancellable::NONE)
+            {
+                let last_shot = Rc::new(RefCell::new(String::new()));
+                let st_ss = state.clone();
+                monitor.connect_changed(move |_, file, _, event_type| {
+                    if event_type != gtk4::gio::FileMonitorEvent::Created {
+                        return;
+                    }
+                    let name = file
+                        .basename()
+                        .map(|b| b.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    let lower = name.to_ascii_lowercase();
+                    if !(lower.ends_with(".png")
+                        || lower.ends_with(".jpg")
+                        || lower.ends_with(".jpeg")
+                        || lower.ends_with(".webp"))
+                    {
+                        return;
+                    }
+                    if *last_shot.borrow() == name {
+                        return;
+                    }
+                    let full_path = file
+                        .path()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    *last_shot.borrow_mut() = name;
+                    st_ss.osd.show(OsdEvent {
+                        kind: "screenshot".to_string(),
+                        value: 0,
+                        label: Some(full_path),
+                    });
+                });
+                // Keep monitor alive for process lifetime
+                std::mem::forget(monitor);
+            }
+        }
     });
 
     app.run_with_args::<&str>(&[]);

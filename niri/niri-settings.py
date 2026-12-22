@@ -59,7 +59,7 @@ def save_weather_config(mode, location):
 
     # Signal Waybar to refresh custom/weather instantly
     try:
-        subprocess.run(["pkill", "-SIGRTMIN+9", "waybar"], stderr=subprocess.DEVNULL)
+        subprocess.run(["pkill", "-x", "-SIGRTMIN+9", "waybar"], stderr=subprocess.DEVNULL)
     except Exception:
         pass
     return True
