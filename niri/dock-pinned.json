@@ -1,18 +1,5 @@
 [
   {
-    "name": "Zen Browser",
-    "icon": [
-      "app.zen_browser.zen",
-      "zen-browser",
-      "zen"
-    ],
-    "cmd": "flatpak run app.zen_browser.zen",
-    "app_ids": [
-      "app.zen_browser.zen",
-      "zen"
-    ]
-  },
-  {
     "name": "Google Chrome",
     "icon": [
       "google-chrome",
@@ -89,15 +76,24 @@
     ]
   },
   {
-    "name": "Strawberry",
+    "name": "Firefox",
     "icon": [
-      "strawberry",
-      "org.strawberrymusicplayer.strawberry"
+      "firefox",
+      "org.mozilla.firefox"
     ],
-    "cmd": "strawberry",
+    "cmd": "firefox",
     "app_ids": [
-      "org.strawberrymusicplayer.strawberry",
-      "strawberry"
+      "org.mozilla.firefox"
+    ]
+  },
+  {
+    "name": "YT Music",
+    "icon": [
+      "ytm-rs"
+    ],
+    "cmd": "ytm-rs",
+    "app_ids": [
+      "ytm-rs"
     ]
   },
   {
@@ -114,23 +110,15 @@
     ]
   },
   {
-    "name": "Obsidian",
+    "name": "Spotlight",
     "icon": [
-      "md.obsidian.Obsidian"
+      "/home/sreyas/.config/niri/spotlight-icon.svg",
+      "system-search"
     ],
-    "cmd": "/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=obsidian.sh --file-forwarding md.obsidian.Obsidian",
+    "cmd": "/home/sreyas/.config/niri/spotlight toggle",
+    "no_bounce": true,
     "app_ids": [
-      "md.obsidian.Obsidian"
-    ]
-  },
-  {
-    "name": "YT Music",
-    "icon": [
-      "ytm-rs"
-    ],
-    "cmd": "ytm-rs",
-    "app_ids": [
-      "ytm-rs"
+      "macspot"
     ]
   }
 ]

@@ -435,6 +435,95 @@ def update_niri_layout(gaps=None, border_width=None):
     except Exception as e:
         print(f"Error updating layout: {e}")
 
+WINDOWED_MODE_STATE = os.path.expanduser("~/.config/niri/windowed-mode.json")
+
+def get_windowed_mode():
+    try:
+        with open(CONFIG_KDL_PATH, "r") as f:
+            text = f.read()
+        return "// BEGIN window-mode-floating" in text
+    except Exception:
+        return False
+
+def set_windowed_mode(enabled):
+    try:
+        with open(WINDOWED_MODE_STATE, "w") as f:
+            json.dump({"enabled": bool(enabled)}, f)
+
+        with open(CONFIG_KDL_PATH, "r") as f:
+            text = f.read()
+
+        # Strip any previous window-mode-floating block
+        text = re.sub(
+            r'\n?// BEGIN window-mode-floating.*?// END window-mode-floating\n?',
+            '\n',
+            text,
+            flags=re.S
+        )
+
+        if enabled:
+            # Allow apps to draw native CSD titlebars (close/min/max, drag, edge resize)
+            text = re.sub(r'^prefer-no-csd\s*$', '// prefer-no-csd  // disabled in windowed mode', text, flags=re.M)
+            block = (
+                "\n// BEGIN window-mode-floating\n"
+                "window-rule {\n"
+                "    open-floating true\n"
+                "    default-column-width { proportion 0.68; }\n"
+                "    default-window-height { proportion 0.72; }\n"
+                "}\n"
+                "// END window-mode-floating\n"
+            )
+            text = text.rstrip() + "\n" + block
+        else:
+            # Restore scrollable tiling defaults
+            text = re.sub(
+                r'^//\s*prefer-no-csd.*$',
+                'prefer-no-csd',
+                text,
+                flags=re.M
+            )
+
+        with open(CONFIG_KDL_PATH, "w") as f:
+            f.write(text)
+        sync_kdl_to_dotfile(text)
+
+        # Also sync Kitty's built-in Wayland titlebar so Kitty gets a drag/close/max bar in Windowed Mode
+        kitty_conf = os.path.expanduser("~/.config/kitty/kitty.conf")
+        if os.path.exists(kitty_conf):
+            try:
+                with open(kitty_conf, "r") as kf:
+                    kt = kf.read()
+                new_val = "no" if enabled else "yes"
+                kt2 = re.sub(r'^hide_window_decorations\s+\w+', f'hide_window_decorations {new_val}', kt, flags=re.M)
+                if kt2 != kt:
+                    with open(kitty_conf, "w") as kf:
+                        kf.write(kt2)
+                    subprocess.run(["pkill", "-USR1", "kitty"], stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+
+        subprocess.run(["niri", "msg", "action", "load-config-file"])
+
+        # Also convert currently open windows immediately
+        res = subprocess.run(["niri", "msg", "-j", "windows"], capture_output=True, text=True)
+        if res.returncode == 0:
+            wins = json.loads(res.stdout)
+            action = "move-window-to-floating" if enabled else "move-window-to-tiling"
+            for w in wins:
+                wid = w.get("id")
+                is_flt = bool(w.get("is_floating", False))
+                if wid is not None and is_flt != bool(enabled):
+                    subprocess.run(["niri", "msg", "action", action, "--id", str(wid)], stderr=subprocess.DEVNULL)
+
+        msg = (
+            "Windowed Mode ON — floating windows + Kitty titlebar. Snap: Mod+Alt+Left/Right/Up/Down"
+            if enabled
+            else "Tiling Mode Restored — scrollable tiling with prefer-no-csd"
+        )
+        subprocess.Popen(["notify-send", "-a", "Niri Settings", "-i", "preferences-system-windows", "Window Mode", msg])
+    except Exception as e:
+        print(f"Error switching windowed mode: {e}")
+
 def get_niri_blur_state():
     state = {
         "enabled": True,
@@ -2908,6 +2997,21 @@ class NiriSettingsApp(Gtk.Window):
             border_scale
         ))
 
+        windowed_switch = Gtk.Switch()
+        windowed_switch.set_active(get_windowed_mode())
+        windowed_switch.set_valign(Gtk.Align.CENTER)
+        def on_windowed_toggled(sw, state):
+            set_windowed_mode(state)
+            return False
+        windowed_switch.connect("state-set", on_windowed_toggled)
+
+        style_card.add_row(create_setting_row(
+            "window-new-symbolic",
+            "Windowed / Floating Desktop Mode",
+            "Open apps floating with native titlebars (drag & edge resize like a normal DE). Reopen existing apps for titlebars.",
+            windowed_switch
+        ))
+
         # Frosted Glass & Background Blur Card
         vbox.pack_start(Gtk.Label(label="FROSTED GLASS & BLUR EFFECTS", xalign=0, name="section-caption"), False, False, 0)
         blur_card = SettingsCard()
@@ -3371,9 +3475,15 @@ class NiriSettingsApp(Gtk.Window):
         layouts_info = [
             (
                 "default",
-                "Default (Modern Floating Bar)",
-                "Floating dark pill bar with Fedora launcher, workspaces, media controls & hardware monitors",
+                "Default (Original Backup Bar)",
+                "Your exact original bar with launcher, workspaces, clock, dashboard hover, hardware monitors & status icons",
                 "preferences-desktop-theme"
+            ),
+            (
+                "island",
+                "Minimal Island Bar (Monochrome)",
+                "Clean non-overlapping bar with Orbitron clock, circular workspace & battery ring, hover popups & no duplicate icons",
+                "view-paged-symbolic"
             ),
             (
                 "macos",

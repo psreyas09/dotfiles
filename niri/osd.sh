@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 
 # OSD (On-Screen Display) notification handler for Volume, Display Brightness, and Keyboard Backlight
-# Integrates with wpctl, brightnessctl, and SwayNC / notify-send
+# Sends to Dynamic Island (waybar-island) when active; falls back to SwayNC / notify-send.
+
+ISLAND_SOCK="${XDG_RUNTIME_DIR:-/tmp}/waybar-island.sock"
+ISLAND_BIN="$HOME/.config/waybar-island/target/release/waybar-island"
+
+send_island_osd() {
+    [ -S "$ISLAND_SOCK" ] && [ -x "$ISLAND_BIN" ] || return 1
+    "$ISLAND_BIN" --osd "$@" >/dev/null 2>&1
+}
 
 show_volume() {
     local vol_raw
@@ -10,6 +18,7 @@ show_volume() {
     vol=$(echo "$vol_raw" | awk '{print int($2 * 100)}')
     
     if [[ "$vol_raw" == *"[MUTED]"* ]]; then
+        if send_island_osd volume-muted "$vol" "Mute"; then return; fi
         notify-send -h string:x-canonical-private-synchronous:osd \
                     -h boolean:SWAYNC_BYPASS_DND:true \
                     -h int:value:"$vol" \
@@ -19,6 +28,7 @@ show_volume() {
                     -i "audio-volume-muted" \
                     "Volume: Muted" "${vol}%"
     else
+        if send_island_osd volume "$vol"; then return; fi
         local icon="audio-volume-high"
         if [ "$vol" -eq 0 ]; then
             icon="audio-volume-muted"
@@ -42,6 +52,7 @@ show_mic() {
     local mic_raw
     mic_raw=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@)
     if [[ "$mic_raw" == *"[MUTED]"* ]]; then
+        if send_island_osd mic-muted 0 "Muted"; then return; fi
         notify-send -h string:x-canonical-private-synchronous:osd \
                     -h boolean:SWAYNC_BYPASS_DND:true \
                     -u low \
@@ -50,6 +61,7 @@ show_mic() {
                     -i "microphone-sensitivity-muted" \
                     "Microphone" "Muted"
     else
+        if send_island_osd mic 100 "Active"; then return; fi
         notify-send -h string:x-canonical-private-synchronous:osd \
                     -h boolean:SWAYNC_BYPASS_DND:true \
                     -u low \
@@ -63,6 +75,7 @@ show_mic() {
 show_brightness() {
     local bright
     bright=$(brightnessctl -m | cut -d, -f4 | tr -d '%')
+    if send_island_osd brightness "$bright"; then return; fi
     notify-send -h string:x-canonical-private-synchronous:osd \
                 -h boolean:SWAYNC_BYPASS_DND:true \
                 -h int:value:"$bright" \
@@ -79,6 +92,7 @@ show_kbd_backlight() {
     if [ -z "$kbd_val" ]; then
         kbd_val=0
     fi
+    if send_island_osd kbd "$kbd_val"; then return; fi
     notify-send -h string:x-canonical-private-synchronous:osd \
                 -h boolean:SWAYNC_BYPASS_DND:true \
                 -h int:value:"$kbd_val" \
@@ -105,6 +119,7 @@ show_airplane() {
     fi
 
     if [ "$state" = "on" ]; then
+        if send_island_osd airplane 100 "On"; then return; fi
         notify-send -h string:x-canonical-private-synchronous:osd \
                     -h boolean:SWAYNC_BYPASS_DND:true \
                     -u low \
@@ -113,6 +128,7 @@ show_airplane() {
                     -i "airplane-mode-symbolic" \
                     "Airplane Mode" "On"
     else
+        if send_island_osd airplane 0 "Off"; then return; fi
         notify-send -h string:x-canonical-private-synchronous:osd \
                     -h boolean:SWAYNC_BYPASS_DND:true \
                     -u low \

@@ -1,5 +1,4 @@
 prefer-no-csd
-
 cursor {
     xcursor-theme "Bibata-Modern-Classic"
     xcursor-size 24
@@ -15,7 +14,14 @@ environment {
 }
 
 input {
-    keyboard { xkb {}; numlock; }
+    keyboard {
+        xkb {
+            layout "us,in"
+            variant ",mal_enhanced"
+            options "grp:alt_shift_toggle"
+        }
+        numlock
+    }
     touchpad {
         tap
 natural-scroll
@@ -319,6 +325,22 @@ layer-rule {
     geometry-corner-radius 24
 }
 
+// macOS Spotlight blur & shadow
+layer-rule {
+    match namespace="^macspot$"
+    background-effect {
+        blur true
+    }
+    shadow {
+        on
+        softness 40
+        spread 4
+        offset x=0 y=10
+        color "#00000080"
+    }
+    geometry-corner-radius 24
+}
+
 spawn-at-startup "lxpolkit"
 
 spawn-at-startup "waybar"
@@ -326,11 +348,13 @@ spawn-at-startup "env" "GSK_RENDERER=cairo" "swaync"
 // spawn-at-startup "/home/sreyas/.config/niri/kbd-backlight-watcher"  // Managed by systemd user service: kbd-backlight-osd.service
 // On-demand power menu (0 MB RAM when idle; launched via Mod+Escape or Waybar)
 // spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/power-menu.py" "--daemon"
-spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/dashboard.py" "--daemon"
+// spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/dashboard.py" "--daemon"
 // Keep the app grid hot: icons are decoded once at login instead of after opening it.
-spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/niri/app-grid.py" "--daemon"
+spawn-at-startup "/home/sreyas/.config/niri/app-grid" "--daemon"
 // Keep media popup hot: pre-loaded at login so music widget click is instant.
-spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/media-popup.py" "--daemon"
+// spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/media-popup.py" "--daemon"
+// macOS Spotlight daemon (C binary, 0% idle CPU, instant open on Mod+Space)
+spawn-at-startup "/home/sreyas/.config/niri/spotlight" "--daemon"
 
 
 //spawn-at-startup "mpvpaper" "-o" "no-audio --loop-playlist --hwdec=nvdec --vf=scale=1920:1080" "eDP-1" "/home/sreyas/Downloads/backup-20250614T092941Z-1-001/backup/live/anime.mov"
@@ -339,7 +363,7 @@ spawn-at-startup "/home/sreyas/.config/niri/toggle-autolock.sh" "--startup"
 
 spawn-at-startup "/home/sreyas/.config/niri/wallpaper-picker.sh" "--restore"
 // Start from Niri so GTK inherits the active Wayland display.
-spawn-at-startup "/usr/bin/python3" "/home/sreyas/.config/niri/macos-dock.py"
+spawn-at-startup "/home/sreyas/.config/niri/macos-dock"
 spawn-at-startup "/home/sreyas/.config/niri/night-light.sh" "restore"
 
 
@@ -357,8 +381,10 @@ binds {
     Alt+Space { spawn "ulauncher"; }
     // --- Terminal & Apps ---
     Mod+Return { spawn "kitty"; }
-    Mod+Space { spawn "fuzzel"; }
-    Mod+A { spawn "/usr/bin/python3" "/home/sreyas/.config/niri/app-grid.py"; }
+    Mod+Space { spawn "/home/sreyas/.config/niri/spotlight" "toggle"; }
+    Mod+Shift+Space { switch-layout "next"; }
+    // Mod+Space { spawn "fuzzel"; }
+    Mod+A { spawn "/home/sreyas/.config/niri/app-grid"; }
     Mod+B { spawn "firefox"; }
     Mod+N { spawn "nautilus" "--new-window"; }
     Mod+Comma { spawn "/usr/bin/python3" "/home/sreyas/.config/niri/niri-settings.py"; }
@@ -406,6 +432,10 @@ binds {
     // --- Power Menu (Caelestia Style) ---
     Mod+Escape { spawn "/usr/bin/python3" "/home/sreyas/.config/waybar/scripts/power-menu.py"; }
     Mod+Alt+T { spawn "bash" "/home/sreyas/.config/niri/theme-switcher.sh"; }
+    Mod+Alt+Left  { spawn "bash" "/home/sreyas/.config/niri/window-snap.sh" "left"; }
+    Mod+Alt+Right { spawn "bash" "/home/sreyas/.config/niri/window-snap.sh" "right"; }
+    Mod+Alt+Up    { spawn "bash" "/home/sreyas/.config/niri/window-snap.sh" "maximize"; }
+    Mod+Alt+Down  { spawn "bash" "/home/sreyas/.config/niri/window-snap.sh" "center"; }
     Mod+Shift+N { spawn "swaync-client" "-t" "-sw"; }
     Mod+Shift+Slash { show-hotkey-overlay; }
 
@@ -491,3 +521,8 @@ output "eDP-1" {
     scale 1.0
     mode "1920x1080@120.213"
 }
+
+// BEGIN waybar-island
+spawn-at-startup "env" "GSK_RENDERER=cairo" "/home/sreyas/.config/waybar-island/target/release/waybar-island" "--daemon"
+// END waybar-island
+

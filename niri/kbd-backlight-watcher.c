@@ -9,6 +9,38 @@
 #include <time.h>
 #include <stdint.h>
 #include <sys/file.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+
+static int send_island_osd(int pct, const char *status_str) {
+    const char *dir = getenv("XDG_RUNTIME_DIR");
+    if (!dir || !*dir) dir = "/tmp";
+    char path[256];
+    snprintf(path, sizeof(path), "%s/waybar-island.sock", dir);
+
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return 0;
+
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    if (strlen(path) >= sizeof(addr.sun_path)) {
+        close(fd);
+        return 0;
+    }
+    strcpy(addr.sun_path, path);
+
+    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        close(fd);
+        return 0;
+    }
+
+    char msg[128];
+    int len = snprintf(msg, sizeof(msg), "osd kbd %d %s\n", pct, status_str ? status_str : "");
+    ssize_t w = (len > 0) ? write(fd, msg, (size_t)len) : -1;
+    close(fd);
+    return w > 0;
+}
 
 static uint64_t get_time_ms(void) {
     struct timespec ts;
@@ -17,6 +49,9 @@ static uint64_t get_time_ms(void) {
 }
 
 static void show_osd(int pct, const char *status_str) {
+    if (send_island_osd(pct, status_str)) {
+        return;
+    }
     pid_t pid = fork();
     if (pid == 0) {
         char pct_hint[32];

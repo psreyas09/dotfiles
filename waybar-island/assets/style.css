@@ -1,0 +1,784 @@
+/* Waybar Island — Monochrome Dark Glass Design System */
+
+window.island-backdrop,
+window.island-hotspot,
+window.island-popup,
+window.island-osd-window,
+stack.island-stack {
+    background: transparent;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
+/* Apple-style Dynamic Island OSD pill (covers center strip smoothly on alerts) */
+#dynamic-island-osd {
+    background-color: #050505;
+    background-image: linear-gradient(180deg, rgba(20, 20, 22, 0.98), rgba(4, 4, 5, 0.99));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    min-width: 268px;
+    min-height: 34px;
+    padding: 0 14px;
+    color: #f5f5f5;
+    opacity: 0;
+    transform: scaleX(0.76) scaleY(0.92);
+    transition: opacity 160ms cubic-bezier(0.22, 1.0, 0.36, 1.0), transform 200ms cubic-bezier(0.22, 1.0, 0.36, 1.0);
+}
+
+#dynamic-island-osd.osd-visible {
+    opacity: 1;
+    transform: scaleX(1.0) scaleY(1.0);
+}
+
+.osd-icon {
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", sans-serif;
+    font-size: 13.5px;
+    color: #f5f5f5;
+    min-width: 18px;
+}
+
+#dynamic-island-osd.osd-muted .osd-icon {
+    color: #8a8a8e;
+}
+
+progressbar.osd-bar trough {
+    min-height: 5px;
+    min-width: 120px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.16);
+    border: none;
+}
+
+progressbar.osd-bar progress {
+    min-height: 5px;
+    border-radius: 999px;
+    background-color: #f5f5f5;
+    background-image: linear-gradient(90deg, #e0e0e6, #ffffff);
+    border: none;
+    transition: all 100ms ease-out;
+}
+
+#dynamic-island-osd.osd-muted progressbar.osd-bar progress {
+    background-color: #6c6c70;
+    background-image: none;
+}
+
+.osd-value {
+    font-family: "JetBrains Mono", "Noto Sans", monospace;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #f5f5f5;
+    letter-spacing: -0.2px;
+}
+
+#dynamic-island-osd.osd-muted .osd-value {
+    color: #8a8a8e;
+}
+
+#dynamic-island-osd.osd-media {
+    min-width: 268px;
+}
+
+.osd-media-title {
+    font-family: "Noto Sans", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #f5f5f5;
+}
+
+#dynamic-island-osd.osd-muted .osd-media-title {
+    color: #a8a8ae;
+}
+
+.hotspot-zone {
+    background-color: rgba(255, 255, 255, 0.004);
+    border: none;
+    border-radius: 999px;
+}
+
+.hotspot-zone:hover {
+    background-color: rgba(255, 255, 255, 0.004);
+    border: none;
+}
+
+/* Apple-style spring slide-down + scale-pop + fade on the transparent stack wrapper. */
+stack.island-stack {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.94);
+    transition: opacity 210ms cubic-bezier(0.22, 1.0, 0.36, 1.0), transform 240ms cubic-bezier(0.22, 1.0, 0.36, 1.0);
+}
+
+stack.island-stack.island-open {
+    opacity: 1;
+    transform: translateY(0px) scale(1.0);
+}
+
+/* Dark matte glass styling strictly on each inner root card */
+#clock-card {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(28, 28, 30, 0.95), rgba(10, 10, 12, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 24px;
+    padding: 14px;
+    min-width: 396px;
+    color: #f5f5f5;
+    font-family: "Noto Sans", "JetBrains Mono", "Symbols Nerd Font", sans-serif;
+}
+
+/* Floating compact wave visualizer pill (right of Battery pill, auto-hides when stopped) */
+window.island-wave {
+    background: transparent;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+#wave-pill {
+    background-color: #0a0a0a;
+    background-image: linear-gradient(180deg, rgba(28, 28, 30, 0.96), rgba(8, 8, 10, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 9px;
+    box-shadow: none;
+    transition: background 140ms ease, border-color 140ms ease;
+}
+
+#wave-pill:hover {
+    background-image: linear-gradient(180deg, rgba(44, 44, 48, 0.96), rgba(18, 18, 20, 0.98));
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* Expanded Now Playing Dynamic Island card */
+#media-card {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(28, 28, 30, 0.95), rgba(10, 10, 12, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 22px;
+    padding: 14px 16px;
+    min-width: 320px;
+    color: #f5f5f5;
+    font-family: "Noto Sans", "JetBrains Mono", "Symbols Nerd Font", sans-serif;
+}
+
+frame.album-art-frame {
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: #161618;
+    overflow: hidden;
+}
+
+.album-art-fallback {
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", sans-serif;
+    font-size: 20px;
+    color: #6a6a70;
+    background-color: #18181b;
+}
+
+.mp-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #f5f5f5;
+}
+
+.mp-artist {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #8c8c92;
+}
+
+.mp-time {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #88888e;
+}
+
+button.mp-btn {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(36, 36, 38, 0.90), rgba(18, 18, 20, 0.95));
+    color: #dcdce0;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", sans-serif;
+    font-size: 12px;
+    box-shadow: none;
+    transition: background 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+button.mp-btn:hover {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08));
+    color: #f5f5f5;
+}
+
+button.mp-btn.mp-btn-primary {
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 14px;
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    color: #0a0a0a;
+    border-color: #ffffff;
+}
+
+button.mp-btn.mp-btn-primary:hover {
+    background-image: linear-gradient(180deg, #ffffff, #d8d8de);
+    color: #0a0a0a;
+}
+
+button.mp-btn:active {
+    transform: scale(0.93);
+}
+
+/* Inline Wi-Fi, Bluetooth & Power Sub-Pages */
+#wifi-card,
+#bt-card,
+#power-card {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(28, 28, 30, 0.95), rgba(10, 10, 12, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 22px;
+    padding: 14px;
+    min-width: 332px;
+    color: #f5f5f5;
+    font-family: "Noto Sans", "JetBrains Mono", "Symbols Nerd Font", sans-serif;
+}
+
+.subpage-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #f5f5f5;
+    margin-left: 2px;
+}
+
+button.subpage-toggle {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(36, 36, 38, 0.90), rgba(20, 20, 22, 0.95));
+    color: #9a9aa0;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    padding: 0 12px;
+    min-height: 30px;
+    font-size: 11.5px;
+    font-weight: 700;
+    box-shadow: none;
+    transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+button.subpage-toggle.active {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    color: #0a0a0a;
+    border-color: #ffffff;
+}
+
+button.subrow-btn {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(24, 24, 26, 0.88), rgba(14, 14, 16, 0.94));
+    color: #f5f5f5;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    padding: 8px 12px;
+    box-shadow: none;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+button.subrow-btn:hover {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06));
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+button.subrow-btn.power-danger:hover {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    border-color: #ffffff;
+}
+
+button.subrow-btn.power-danger:hover .subrow-icon,
+button.subrow-btn.power-danger:hover .subrow-title {
+    color: #0a0a0a;
+}
+
+button.subrow-btn.power-danger:hover .subrow-sub {
+    color: #3a3a3e;
+}
+
+button.subrow-btn.active {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    border-color: #ffffff;
+    color: #0a0a0a;
+}
+
+.subrow-icon {
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", sans-serif;
+    font-size: 14px;
+    color: #c8c8ce;
+    min-width: 18px;
+}
+
+button.subrow-btn.active .subrow-icon {
+    color: #0a0a0a;
+}
+
+.subrow-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f5f5f5;
+}
+
+button.subrow-btn.active .subrow-title {
+    color: #0a0a0a;
+}
+
+.subrow-sub {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #84848a;
+}
+
+button.subrow-btn.active .subrow-sub {
+    color: #3a3a3e;
+}
+
+.subrow-badge {
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", sans-serif;
+    font-size: 12px;
+    color: #84848a;
+}
+
+button.subrow-btn.active .subrow-badge {
+    color: #0a0a0a;
+}
+
+.pw-box {
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 14px;
+    padding: 8px 10px;
+}
+
+entry.pw-entry {
+    background-color: #0f0f11;
+    color: #f5f5f5;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    padding: 0 10px;
+    min-height: 30px;
+    font-size: 12px;
+}
+
+#battery-card {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(28, 28, 30, 0.95), rgba(10, 10, 12, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 22px;
+    padding: 16px;
+    min-width: 288px;
+    color: #f5f5f5;
+    font-family: "Noto Sans", "JetBrains Mono", "Symbols Nerd Font", sans-serif;
+}
+
+/* Header typography (Battery Popup) */
+.bat-percent {
+    font-family: "Orbitron", "Chakra Petch", "JetBrains Mono", sans-serif;
+    font-size: 30px;
+    font-weight: 800;
+    color: #f5f5f5;
+    letter-spacing: 0.01em;
+}
+
+.bat-status {
+    font-size: 12px;
+    font-weight: 500;
+    color: #8a8a8a;
+    margin-top: 2px;
+}
+
+/* Small circular monochrome icon buttons */
+button.icon-btn {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(36, 36, 38, 0.90), rgba(20, 20, 22, 0.94));
+    color: #d4d4d4;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", "JetBrains Mono", sans-serif;
+    font-size: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: background 180ms ease, background-image 180ms ease, color 180ms ease, border-color 180ms ease, transform 150ms ease;
+}
+
+button.icon-btn:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08));
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #f5f5f5;
+}
+
+button.icon-btn:active {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    color: #0a0a0a;
+    border-color: #ffffff;
+    transform: scale(0.95);
+}
+
+/* Battery popup 2x2 pill buttons */
+button.pill-btn {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(34, 34, 36, 0.88), rgba(20, 20, 22, 0.94));
+    color: #969696;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-family: "Noto Sans", "JetBrains Mono", "Symbols Nerd Font", sans-serif;
+    font-size: 12.5px;
+    font-weight: 600;
+    min-height: 36px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: background 180ms ease, background-image 180ms ease, color 180ms ease, border-color 180ms ease, transform 150ms ease;
+}
+
+button.pill-btn:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.07));
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #f5f5f5;
+}
+
+button.pill-btn.active {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    color: #0a0a0a;
+    border-color: #ffffff;
+    box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+button.pill-btn.active:hover {
+    background-image: linear-gradient(180deg, #ffffff, #d8d8de);
+    border-color: #ffffff;
+    color: #0a0a0a;
+}
+
+button.pill-btn:active {
+    transform: scale(0.97);
+}
+
+button.pill-btn:disabled {
+    opacity: 0.4;
+}
+
+/* Workspace dots pill (Clock popup top-right) */
+.ws-dots-pill {
+    background-image: linear-gradient(180deg, rgba(30, 30, 32, 0.90), rgba(16, 16, 18, 0.94));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 999px;
+    padding: 5px 10px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+button.ws-dot {
+    background-color: rgba(255, 255, 255, 0.22);
+    background-image: none;
+    border: none;
+    border-radius: 999px;
+    min-width: 8px;
+    min-height: 8px;
+    padding: 0;
+    margin: 0 3px;
+    box-shadow: none;
+    transition: all 220ms cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+button.ws-dot:hover {
+    background-color: rgba(255, 255, 255, 0.48);
+}
+
+button.ws-dot.active {
+    background-color: #f5f5f5;
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    min-width: 20px;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.22);
+}
+
+button.ws-dot.urgent {
+    background-color: #d4d4d4;
+}
+
+/* Clock widget dial container */
+.clock-dial-card {
+    background-image: linear-gradient(180deg, rgba(24, 24, 26, 0.92), rgba(13, 13, 15, 0.96));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    border-radius: 20px;
+    padding: 6px;
+}
+
+.clock-date-label {
+    font-family: "JetBrains Mono", "Noto Sans", monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #909094;
+    letter-spacing: 0.9px;
+}
+
+.clock-time-label {
+    font-family: "Orbitron", "Chakra Petch", sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #f5f5f5;
+    letter-spacing: 0.04em;
+}
+
+/* 2x2 Quick toggle circular buttons */
+button.toggle-btn {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(36, 36, 38, 0.90), rgba(18, 18, 20, 0.95));
+    color: #929296;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 999px;
+    min-width: 56px;
+    min-height: 56px;
+    padding: 0;
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", "JetBrains Mono", sans-serif;
+    font-size: 20px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: background 180ms ease, background-image 180ms ease, color 180ms ease, border-color 180ms ease, transform 150ms ease;
+}
+
+button.toggle-btn:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.07));
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #f5f5f5;
+}
+
+button.toggle-btn.active {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    color: #0a0a0a;
+    border-color: #ffffff;
+    box-shadow: inset 0 1px 0 #ffffff, 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+button.toggle-btn.active:hover {
+    background-image: linear-gradient(180deg, #ffffff, #d8d8de);
+    border-color: #ffffff;
+    color: #0a0a0a;
+}
+
+button.toggle-btn:active {
+    transform: scale(0.94);
+}
+
+/* Compact System Telemetry Pills (CPU & RAM) */
+button.stat-pill {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(26, 26, 28, 0.90), rgba(14, 14, 16, 0.95));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 7px 11px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: background 160ms ease, border-color 160ms ease;
+}
+
+button.stat-pill:hover {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+.stat-key {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: #828286;
+    letter-spacing: 0.8px;
+}
+
+.stat-val {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: #f5f5f5;
+}
+
+progressbar.stat-bar trough {
+    min-height: 3px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.10);
+    border: none;
+}
+
+progressbar.stat-bar progress {
+    min-height: 3px;
+    border-radius: 999px;
+    background-color: #f5f5f5;
+    background-image: linear-gradient(90deg, #d8d8de, #ffffff);
+    border: none;
+}
+
+/* Slim Now Playing Media Strip */
+.media-card {
+    background-image: linear-gradient(180deg, rgba(24, 24, 26, 0.90), rgba(13, 13, 15, 0.95));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    border-radius: 16px;
+    padding: 7px 10px;
+}
+
+button.media-info-btn {
+    background: transparent;
+    background-image: none;
+    border: none;
+    padding: 2px 4px;
+    border-radius: 10px;
+    box-shadow: none;
+    transition: background 160ms ease;
+}
+
+button.media-info-btn:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.media-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f5f5f5;
+}
+
+.media-artist {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #828286;
+}
+
+button.media-btn {
+    background-color: transparent;
+    background-image: linear-gradient(180deg, rgba(36, 36, 38, 0.90), rgba(20, 20, 22, 0.95));
+    color: #d4d4d4;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", sans-serif;
+    font-size: 10px;
+    box-shadow: none;
+    transition: background 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+button.media-btn:hover {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08));
+    color: #f5f5f5;
+}
+
+button.media-btn.media-btn-primary {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    color: #0a0a0a;
+    border-color: #ffffff;
+}
+
+button.media-btn.media-btn-primary:hover {
+    background-image: linear-gradient(180deg, #ffffff, #d8d8de);
+    color: #0a0a0a;
+}
+
+button.media-btn:active {
+    transform: scale(0.92);
+}
+
+/* Bottom Notifications sub-card */
+.notif-card {
+    background-image: linear-gradient(180deg, rgba(24, 24, 26, 0.90), rgba(13, 13, 15, 0.95));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    border-radius: 18px;
+    padding: 12px 14px;
+}
+
+.notif-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f5f5f5;
+}
+
+.notif-count {
+    background-image: linear-gradient(180deg, rgba(38, 38, 40, 0.95), rgba(22, 22, 24, 0.95));
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #d4d4d4;
+}
+
+.notif-count.has-items {
+    background-image: linear-gradient(180deg, #ffffff, #e2e2e6);
+    border-color: #ffffff;
+    color: #0a0a0a;
+}
+
+button.notif-clear-btn {
+    background: transparent;
+    background-image: none;
+    border: none;
+    color: #8a8a8a;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    box-shadow: none;
+    transition: background 180ms ease, color 180ms ease;
+}
+
+button.notif-clear-btn:hover {
+    color: #f5f5f5;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+button.notif-body-btn {
+    background: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 12px;
+    padding: 8px 4px;
+    box-shadow: none;
+    transition: background 180ms ease;
+}
+
+button.notif-body-btn:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.notif-bell {
+    font-family: "Symbols Nerd Font", "Font Awesome 6 Free Solid", sans-serif;
+    font-size: 20px;
+    color: #626266;
+}
+
+.notif-empty-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #dcdce0;
+}
+
+.notif-empty-sub {
+    font-size: 11.5px;
+    color: #78787c;
+}
+
+.hint-label {
+    font-size: 11px;
+    color: #78787c;
+}
