@@ -61,7 +61,7 @@ for old_line in [
 
 block = f'''
 // BEGIN waybar-island
-spawn-at-startup "env" "GSK_RENDERER=cairo" "{bin_path}" "--daemon"
+spawn-at-startup "sh" "-c" "for _ in $(seq 1 20); do pgrep -x waybar >/dev/null && break; sleep 0.2; done; sleep 0.8; exec env GSK_RENDERER=cairo {bin_path} --daemon"
 // END waybar-island
 '''
 open(dst, "w", encoding="utf-8").write(text.rstrip() + "\n" + block)

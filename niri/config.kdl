@@ -523,6 +523,6 @@ output "eDP-1" {
 }
 
 // BEGIN waybar-island
-spawn-at-startup "env" "GSK_RENDERER=cairo" "/home/sreyas/.config/waybar-island/target/release/waybar-island" "--daemon"
+spawn-at-startup "sh" "-c" "for _ in $(seq 1 20); do pgrep -x waybar >/dev/null && break; sleep 0.2; done; sleep 0.8; exec env GSK_RENDERER=cairo /home/sreyas/.config/waybar-island/target/release/waybar-island --daemon"
 // END waybar-island
 
